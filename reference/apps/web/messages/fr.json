@@ -3717,6 +3717,15 @@
   "world_route_kind_rolling": "Vallonné",
   "world_route_kind_climb": "Col",
   "world_route_kind_epic": "Grande journée",
+<<<<<<< HEAD:reference/apps/web/messages/fr.json
   "world_route_kind_gravel": "Gravel"
 >>>>>>> 781c70ba (feat(world): ride the island from the hub, on the route of your choice):apps/web/messages/fr.json
+=======
+  "world_route_kind_gravel": "Gravel",
+  "world_setting_light": "Lumière",
+  "world_setting_light_detail": "L'heure du jour sur l'île : la lumière fraîche du matin, le plein soleil, ou l'heure dorée.",
+  "world_light_morning": "Matin",
+  "world_light_afternoon": "Après-midi",
+  "world_light_evening": "Heure dorée"
+>>>>>>> 997a33e1 (feat(world): morning, afternoon or golden hour on the island):apps/web/messages/fr.json
 }
