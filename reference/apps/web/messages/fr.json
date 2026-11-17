@@ -3543,7 +3543,6 @@
 >>>>>>> ce0202a1 (feat(world): pair sensors and ride a first loop at /world):apps/web/messages/fr.json
 =======
   "world_title": "OpenAthlete World",
-  "world_launch": "Rouler dans OpenAthlete World",
   "world_free_ride": "Sortie libre",
   "world_workout_session": "Séance : {name}",
   "world_workout_next": "Ensuite : {duration} à {watts} W",
@@ -3678,6 +3677,16 @@
   "world_summary_discard_title": "Supprimer cette sortie ?",
   "world_summary_keep": "La garder",
   "world_summary_ride_again": "Rouler encore",
+<<<<<<< HEAD:reference/apps/web/messages/fr.json
   "world_workout_intensity_label": "Intensité"
 >>>>>>> 67bb1bd0 (feat(world): give World its own look, from loading to summary):apps/web/messages/fr.json
+=======
+  "world_workout_intensity_label": "Intensité",
+  "world_portal_unavailable": "Disponible sur Chrome, Edge et Android",
+  "world_portal_session_meta": "Séance pilotée en ERG par votre home trainer",
+  "world_portal_free_meta": "Sortie libre ou séance du jour, sur votre home trainer",
+  "world_beta": "bêta",
+  "world_calendar_mark": "Jouable dans OpenAthlete World",
+  "player_launch_simple": "Lancer le lecteur simple"
+>>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/fr.json
 }

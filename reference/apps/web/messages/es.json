@@ -3543,7 +3543,6 @@
 >>>>>>> ce0202a1 (feat(world): pair sensors and ride a first loop at /world):apps/web/messages/es.json
 =======
   "world_title": "OpenAthlete World",
-  "world_launch": "Rodar en OpenAthlete World",
   "world_free_ride": "Salida libre",
   "world_workout_session": "Sesión: {name}",
   "world_workout_next": "Después: {duration} a {watts} W",
@@ -3678,6 +3677,16 @@
   "world_summary_discard_title": "¿Descartar esta salida?",
   "world_summary_keep": "Conservarla",
   "world_summary_ride_again": "Rodar otra vez",
+<<<<<<< HEAD:reference/apps/web/messages/es.json
   "world_workout_intensity_label": "Intensidad"
 >>>>>>> 67bb1bd0 (feat(world): give World its own look, from loading to summary):apps/web/messages/es.json
+=======
+  "world_workout_intensity_label": "Intensidad",
+  "world_portal_unavailable": "Disponible en Chrome, Edge y Android",
+  "world_portal_session_meta": "Sesión dirigida en ERG por tu rodillo",
+  "world_portal_free_meta": "Salida libre o la sesión del día, en tu rodillo",
+  "world_beta": "beta",
+  "world_calendar_mark": "Se puede rodar en OpenAthlete World",
+  "player_launch_simple": "Abrir el reproductor simple"
+>>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/es.json
 }
