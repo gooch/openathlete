@@ -366,6 +366,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@fontsource-variable/fredoka':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -1977,8 +1980,13 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+<<<<<<< HEAD:reference/pnpm-lock.yaml
   '@fontsource-variable/geist-mono@5.3.0':
     resolution: {integrity: sha512-vBbuwDEo9AkrqADMXOrlAR3DFcJi4/JxeuU43FoiQERnNwsfXNnvxvReZG02cQKmyk4DZkZdBZX3oTDvy2zBAw==}
+=======
+  '@fontsource-variable/fredoka@5.3.0':
+    resolution: {integrity: sha512-13w98iw2RcmYfZQRZPLSu+0YJK3HHm5A2XrpU26moFIAePmfiKfvkmEJUgkc8r5GNR+pbDijOueS1KdGAMAWmQ==}
+>>>>>>> 67bb1bd0 (feat(world): give World its own look, from loading to summary):pnpm-lock.yaml
 
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
@@ -10551,7 +10559,11 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+<<<<<<< HEAD:reference/pnpm-lock.yaml
   '@fontsource-variable/geist-mono@5.3.0': {}
+=======
+  '@fontsource-variable/fredoka@5.3.0': {}
+>>>>>>> 67bb1bd0 (feat(world): give World its own look, from loading to summary):pnpm-lock.yaml
 
   '@fontsource-variable/geist@5.3.0': {}
 
