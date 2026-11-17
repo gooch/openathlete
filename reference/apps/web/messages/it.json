@@ -3687,6 +3687,17 @@
   "world_portal_free_meta": "Uscita libera o seduta del giorno, sui tuoi rulli",
   "world_beta": "beta",
   "world_calendar_mark": "Pedalabile in OpenAthlete World",
+<<<<<<< HEAD:reference/apps/web/messages/it.json
   "player_launch_simple": "Apri il lettore semplice"
 >>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/it.json
+=======
+  "player_launch_simple": "Apri il lettore semplice",
+  "world_route_harbour_loop": "Anello del Porto",
+  "world_route_cape": "Giro del Capo",
+  "world_route_hills": "Le Colline",
+  "world_route_island_tour": "Giro dell'Isola",
+  "world_route_col": "Colle del Vento",
+  "world_route_pic": "Salita al Picco",
+  "world_route_grand_tour": "Il Grande Anello"
+>>>>>>> 390d724c (feat(world): an island with a road network, and a dev explorer to review it):apps/web/messages/it.json
 }

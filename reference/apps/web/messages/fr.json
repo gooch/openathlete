@@ -3687,6 +3687,17 @@
   "world_portal_free_meta": "Sortie libre ou séance du jour, sur votre home trainer",
   "world_beta": "bêta",
   "world_calendar_mark": "Jouable dans OpenAthlete World",
+<<<<<<< HEAD:reference/apps/web/messages/fr.json
   "player_launch_simple": "Lancer le lecteur simple"
 >>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/fr.json
+=======
+  "player_launch_simple": "Lancer le lecteur simple",
+  "world_route_harbour_loop": "Boucle du Port",
+  "world_route_cape": "Tour du Cap",
+  "world_route_hills": "Les Collines",
+  "world_route_island_tour": "Tour de l'Île",
+  "world_route_col": "Col du Vent",
+  "world_route_pic": "Montée du Pic",
+  "world_route_grand_tour": "La Grande Boucle"
+>>>>>>> 390d724c (feat(world): an island with a road network, and a dev explorer to review it):apps/web/messages/fr.json
 }
