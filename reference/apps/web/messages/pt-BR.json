@@ -3692,12 +3692,21 @@
 >>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/pt-BR.json
 =======
   "player_launch_simple": "Abrir o player simples",
-  "world_route_harbour_loop": "Volta do Porto",
-  "world_route_cape": "Volta do Cabo",
-  "world_route_hills": "As Colinas",
   "world_route_island_tour": "Volta da Ilha",
+<<<<<<< HEAD:reference/apps/web/messages/pt-BR.json
   "world_route_col": "Passo do Vento",
   "world_route_pic": "Subida do Pico",
   "world_route_grand_tour": "A Grande Volta"
 >>>>>>> 390d724c (feat(world): an island with a road network, and a dev explorer to review it):apps/web/messages/pt-BR.json
+=======
+  "world_route_harbour": "Volta do Porto",
+  "world_route_beaches": "As Praias",
+  "world_route_vineyards": "Os Vinhedos",
+  "world_route_col_ouest": "Passo do Oeste",
+  "world_route_col_pic": "Passo do Pico",
+  "world_route_col_est": "Passo do Leste",
+  "world_route_crests": "A Estrada das Cristas",
+  "world_route_lighthouse": "Trilha do Farol",
+  "world_route_three_cols": "Os Três Passos"
+>>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/pt-BR.json
 }

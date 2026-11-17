@@ -3692,12 +3692,21 @@
 >>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/it.json
 =======
   "player_launch_simple": "Apri il lettore semplice",
-  "world_route_harbour_loop": "Anello del Porto",
-  "world_route_cape": "Giro del Capo",
-  "world_route_hills": "Le Colline",
   "world_route_island_tour": "Giro dell'Isola",
+<<<<<<< HEAD:reference/apps/web/messages/it.json
   "world_route_col": "Colle del Vento",
   "world_route_pic": "Salita al Picco",
   "world_route_grand_tour": "Il Grande Anello"
 >>>>>>> 390d724c (feat(world): an island with a road network, and a dev explorer to review it):apps/web/messages/it.json
+=======
+  "world_route_harbour": "Giro del Porto",
+  "world_route_beaches": "Le Spiagge",
+  "world_route_vineyards": "Le Vigne",
+  "world_route_col_ouest": "Colle Ovest",
+  "world_route_col_pic": "Colle del Picco",
+  "world_route_col_est": "Colle Est",
+  "world_route_crests": "La Strada delle Creste",
+  "world_route_lighthouse": "Sentiero del Faro",
+  "world_route_three_cols": "I Tre Colli"
+>>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/it.json
 }

@@ -3692,12 +3692,21 @@
 >>>>>>> 45b2f472 (feat(web): open World from the app through its own doors):apps/web/messages/de.json
 =======
   "player_launch_simple": "Einfachen Player öffnen",
-  "world_route_harbour_loop": "Hafenrunde",
-  "world_route_cape": "Kaprunde",
-  "world_route_hills": "Die Hügel",
   "world_route_island_tour": "Inselrunde",
+<<<<<<< HEAD:reference/apps/web/messages/de.json
   "world_route_col": "Windpass",
   "world_route_pic": "Anstieg zum Pic",
   "world_route_grand_tour": "Die große Runde"
 >>>>>>> 390d724c (feat(world): an island with a road network, and a dev explorer to review it):apps/web/messages/de.json
+=======
+  "world_route_harbour": "Hafenrunde",
+  "world_route_beaches": "Die Strände",
+  "world_route_vineyards": "Die Weinberge",
+  "world_route_col_ouest": "Westpass",
+  "world_route_col_pic": "Pic-Pass",
+  "world_route_col_est": "Ostpass",
+  "world_route_crests": "Die Kammstraße",
+  "world_route_lighthouse": "Leuchtturmpfad",
+  "world_route_three_cols": "Die drei Pässe"
+>>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/de.json
 }
