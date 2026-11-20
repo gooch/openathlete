@@ -139,7 +139,14 @@ model User {
   clubInvitationsSent       ClubInvitation[]
   clubSessionsCreated       ClubSession[]
   clubSessionAttendance     ClubSessionAttendance[]
+<<<<<<< HEAD:reference/libs/database/prisma/schema/core.prisma
   eventsCreated             Event[]                    @relation("EventsCreated")
+=======
+  worldWallet               WorldWallet?
+  worldPurchases            WorldPurchase[]
+  worldBadges               WorldBadge[]
+  worldEfforts              WorldEffort[]
+>>>>>>> f78914dc (feat(api): World progress: Sparks, a cosmetic shop, route badges, segment leaderboards):libs/database/prisma/schema/core.prisma
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")

@@ -154,6 +154,7 @@ describe('AccountDeletionService (PostgreSQL)', () => {
       coach_note: 1,
       coach_notebook: 1,
       stored_file: 1,
+<<<<<<< HEAD:reference/apps/api/src/modules/auth/services/account-deletion.int-spec.ts
       // The coach's library import and its template's item
       migration_import: 1,
       migration_item: 1,
@@ -163,6 +164,9 @@ describe('AccountDeletionService (PostgreSQL)', () => {
       event: 1,
       event_questionnaire: 1,
       questionnaire_answer: 1,
+=======
+      world_badge: 1,
+>>>>>>> f78914dc (feat(api): World progress: Sparks, a cosmetic shop, route badges, segment leaderboards):apps/api/src/modules/auth/services/account-deletion.int-spec.ts
     });
 
     const coach = await prisma.user.findUnique({
