@@ -3735,9 +3735,14 @@
   "world_route_crests": "La Ruta de las Crestas",
   "world_route_lighthouse": "Sendero del Faro",
 <<<<<<< HEAD:reference/apps/web/messages/es.json
+<<<<<<< HEAD:reference/apps/web/messages/es.json
   "world_route_three_cols": "Los Tres Puertos"
 >>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/es.json
 =======
+=======
+  "world_route_cote_sauvage": "Costa Salvaje",
+  "world_route_criques": "Las Calas",
+>>>>>>> bdcaab68 (feat(world): two fishing coves and their shore roads):apps/web/messages/es.json
   "world_route_three_cols": "Los Tres Puertos",
   "world_route_old_town": "Casco Antiguo",
   "world_route_saint_pons": "Subida a Saint-Pons",

@@ -3735,9 +3735,14 @@
   "world_route_crests": "La Route des Crêtes",
   "world_route_lighthouse": "Le Sentier du Phare",
 <<<<<<< HEAD:reference/apps/web/messages/fr.json
+<<<<<<< HEAD:reference/apps/web/messages/fr.json
   "world_route_three_cols": "Les Trois Cols"
 >>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/fr.json
 =======
+=======
+  "world_route_cote_sauvage": "La Côte Sauvage",
+  "world_route_criques": "Les Criques",
+>>>>>>> bdcaab68 (feat(world): two fishing coves and their shore roads):apps/web/messages/fr.json
   "world_route_three_cols": "Les Trois Cols",
   "world_route_old_town": "La Vieille Ville",
   "world_route_saint_pons": "La côte de Saint-Pons",

@@ -3735,9 +3735,14 @@
   "world_route_crests": "A Estrada das Cristas",
   "world_route_lighthouse": "Trilha do Farol",
 <<<<<<< HEAD:reference/apps/web/messages/pt-BR.json
+<<<<<<< HEAD:reference/apps/web/messages/pt-BR.json
   "world_route_three_cols": "Os Três Passos"
 >>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/pt-BR.json
 =======
+=======
+  "world_route_cote_sauvage": "Costa Selvagem",
+  "world_route_criques": "As Enseadas",
+>>>>>>> bdcaab68 (feat(world): two fishing coves and their shore roads):apps/web/messages/pt-BR.json
   "world_route_three_cols": "Os Três Passos",
   "world_route_old_town": "Cidade Velha",
   "world_route_saint_pons": "Subida de Saint-Pons",

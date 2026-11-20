@@ -3735,9 +3735,14 @@
   "world_route_crests": "La Strada delle Creste",
   "world_route_lighthouse": "Sentiero del Faro",
 <<<<<<< HEAD:reference/apps/web/messages/it.json
+<<<<<<< HEAD:reference/apps/web/messages/it.json
   "world_route_three_cols": "I Tre Colli"
 >>>>>>> 429d9421 (feat(world): design the island for riding, and give it its own low-poly kit):apps/web/messages/it.json
 =======
+=======
+  "world_route_cote_sauvage": "Costa Selvaggia",
+  "world_route_criques": "Le Calette",
+>>>>>>> bdcaab68 (feat(world): two fishing coves and their shore roads):apps/web/messages/it.json
   "world_route_three_cols": "I Tre Colli",
   "world_route_old_town": "Città Vecchia",
   "world_route_saint_pons": "Salita di Saint-Pons",
