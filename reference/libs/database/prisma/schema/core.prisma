@@ -146,7 +146,12 @@ model User {
   worldPurchases            WorldPurchase[]
   worldBadges               WorldBadge[]
   worldEfforts              WorldEffort[]
+<<<<<<< HEAD:reference/libs/database/prisma/schema/core.prisma
 >>>>>>> f78914dc (feat(api): World progress: Sparks, a cosmetic shop, route badges, segment leaderboards):libs/database/prisma/schema/core.prisma
+=======
+  worldRideDays             WorldRideDay[]
+  worldGoals                WorldGoal[]
+>>>>>>> 0da45895 (feat(world): levels, a weekly streak and three challenges a week):libs/database/prisma/schema/core.prisma
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")
