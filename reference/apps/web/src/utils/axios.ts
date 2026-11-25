@@ -164,6 +164,7 @@ export const routes = {
   world: {
     progress: '/world/progress',
     start: '/world/progress/start',
+    name: '/world/name',
     sparks: '/world/sparks',
     leaderboards: '/world/leaderboards',
     efforts: '/world/efforts',

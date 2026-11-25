@@ -7,6 +7,7 @@ import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { playerPath, worldPath } from '@/routes/paths';
 import { getDateLocale } from '@/utils/locales';
+import { useWorldEntry } from '@/world/brand/use-world-entry';
 import { WorldPortal } from '@/world/brand/world-portal';
 import { isRideableSession, isWorldAvailable } from '@/world/can-ride';
 import { Play } from 'lucide-react';
@@ -46,7 +47,11 @@ interface P {
 }
 
 export function TrainingCompetitionDetails({ event }: P) {
+<<<<<<< HEAD:reference/apps/web/src/components/event-details/training-competition-details.tsx
   const units = useUnits();
+=======
+  const world = useWorldEntry();
+>>>>>>> c7d9494e (feat(world): open the beta on desktop to Supporters first, with the server holding the rules):apps/web/src/components/event-details/training-competition-details.tsx
   const setRelatedActivityMutation = useSetRelatedActivityMutation();
   const unsetRelatedActivityMutation = useUnsetRelatedActivityMutation();
   const { events, openEventDetails } = useCalendarContext();
@@ -97,7 +102,7 @@ export function TrainingCompetitionDetails({ event }: P) {
   return (
     <>
       <div className="space-y-4">
-        {rideable && (
+        {rideable && world.open && (
           <WorldPortal
             to={worldPath(event.eventId)}
             meta={m.world_portal_session_meta()}

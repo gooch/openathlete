@@ -20,12 +20,24 @@ const calendar = vi.hoisted(() => ({
 const link = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const unlink = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 
+<<<<<<< HEAD:reference/apps/web/src/components/event-details/training-competition-details.test.tsx
 // Rendered without the app's query client: the user reads metric units
 vi.mock('@/hooks/use-units', async () => {
   const { unitsFor } = await import('@/utils/units');
   return { useUnits: () => unitsFor('METRIC') };
 });
 
+=======
+// World's door is its own matter (see use-world-entry): open here
+vi.mock('@/world/brand/use-world-entry', () => ({
+  useWorldEntry: () => ({
+    shown: true,
+    locked: false,
+    open: true,
+    isLoading: false,
+  }),
+}));
+>>>>>>> c7d9494e (feat(world): open the beta on desktop to Supporters first, with the server holding the rules):apps/web/src/components/event-details/training-competition-details.test.tsx
 vi.mock('@/api/event', () => ({
   useSetRelatedActivityMutation: () => link,
   useUnsetRelatedActivityMutation: () => unlink,
