@@ -80,8 +80,13 @@
     </dict>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+<<<<<<< HEAD:reference/apps/web/ios/App/App/Info.plist
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>OpenAthlete World connects to your smart trainer, power meter, cadence sensor and heart rate strap over Bluetooth.</string>
+=======
+    <key>NSHealthShareUsageDescription</key>
+    <string>OpenAthlete reads your workouts (route, heart rate, power), sleep, resting heart rate, HRV, weight and other daily values from Apple Health and sends them to your OpenAthlete account, to show them in your calendar and compute your training load. You choose what to share, and nothing is written to Apple Health.</string>
+>>>>>>> 77f61e7f (feat(ios): import Apple Health workouts and daily values):apps/web/ios/App/App/Info.plist
     <key>NSMicrophoneUsageDescription</key>
     <string>OpenAthlete needs access to your microphone to record audio feedback for your
       activities.</string>

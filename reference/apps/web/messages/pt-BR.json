@@ -3886,6 +3886,7 @@
     "statistics_intensity_pi_polarized": "Distribuição polarizada (PI > 2)",
     "statistics_intensity_pi_non_polarized": "Distribuição não polarizada (PI ≤ 2)",
     "statistics_intensity_pi_undefined": "Não definido para esta distribuição",
+<<<<<<< HEAD:reference/apps/web/messages/pt-BR.json
     "statistics_intensity_zones_note": "Os três domínios de intensidade correspondem ao modelo de três zonas: Z1 abaixo do primeiro limiar, Z2 entre os dois limiares, Z3 acima do segundo. O índice de polarização segue Treff et al. (2019)."
 =======
   "world_pairing_heading": "Conecte seus sensores",
@@ -4295,4 +4296,18 @@
   "world_light_afternoon": "Tarde",
   "world_light_evening": "Hora dourada"
 >>>>>>> 997a33e1 (feat(world): morning, afternoon or golden hour on the island):apps/web/messages/pt-BR.json
+=======
+    "statistics_intensity_zones_note": "Os três domínios de intensidade correspondem ao modelo de três zonas: Z1 abaixo do primeiro limiar, Z2 entre os dois limiares, Z3 acima do segundo. O índice de polarização segue Treff et al. (2019).",
+  "apple_health_description": "Seus treinos do Apple Watch e os valores diários do app Saúde: sono, FC em repouso, VFC, peso, VO2 máx.",
+  "apple_health_connected_toast": "O app Saúde está conectado. Seus treinos dos últimos 30 dias estão chegando.",
+  "apple_health_synced_workouts": "Treinos importados do app Saúde: {count}",
+  "apple_health_up_to_date": "O app Saúde está em dia.",
+  "apple_health_sync_failed": "Não foi possível sincronizar o app Saúde. Verifique sua conexão e tente de novo.",
+  "apple_health_unavailable": "O app Saúde não está disponível neste aparelho.",
+  "apple_health_last_sync": "Sincronizado {when}",
+  "apple_health_sync_now": "Sincronizar",
+  "apple_health_syncing": "Sincronizando…",
+  "apple_health_connected_help": "Novos treinos e valores são enviados toda vez que você abre o app. Desconectar interrompe o envio deste iPhone e mantém o que foi importado. Para escolher o que o OpenAthlete pode ler, abra Ajustes > Saúde > Acesso a Dados e Dispositivos.",
+  "apple_health_name": "Saúde"
+>>>>>>> 77f61e7f (feat(ios): import Apple Health workouts and daily values):apps/web/messages/pt-BR.json
 }
