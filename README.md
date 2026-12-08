@@ -40,7 +40,7 @@ is created on first run.
 | --- | --- |
 | Activities | `↑/↓` or `j/k` move · `Enter` open · `Tab` athlete · `q` quit |
 | Activity detail | `h` next chart (HR → power → altitude → pace → speed) · `Esc` back |
-| Athlete | profile, 30-day load chart, Form (TSB) with CTL/ATL |
+| Athlete | profile, braille ATL/CTL/TSB line chart (last 90 days), Form (TSB) |
 
 ## What gets computed at ingest
 

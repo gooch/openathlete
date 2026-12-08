@@ -71,8 +71,7 @@ struct App {
     detail: Option<(ActivityRow, Vec<db::SampleRow>, Vec<db::LapRow>)>,
     channel: ChartChannel,
     profile: db::AthleteProfile,
-    loads: Vec<(NaiveDate, f64)>,
-    fitness: Option<(f64, f64, f64)>,
+    fitness_points: Vec<FitnessPoint>,
 }
 
 impl App {
@@ -80,7 +79,7 @@ impl App {
         let activities = db::list_activities(conn, 1000)?;
         let profile = db::get_profile(conn)?;
         let loads = db::daily_loads(conn, 180)?;
-        let fitness = compute_fitness(&loads);
+        let fitness_points = fitness_series(&loads);
         let mut list_state = TableState::default();
         if !activities.is_empty() {
             list_state.select(Some(0));
@@ -93,8 +92,7 @@ impl App {
             detail: None,
             channel: ChartChannel::HeartRate,
             profile,
-            loads,
-            fitness,
+            fitness_points,
         })
     }
 
@@ -133,14 +131,27 @@ impl App {
     }
 }
 
-/// CTL (42-day), ATL (7-day), TSB = CTL - ATL via daily EWMA.
-pub fn compute_fitness(loads: &[(NaiveDate, f64)]) -> Option<(f64, f64, f64)> {
-    let first = loads.first()?.0;
-    let last = loads.last()?.0;
+/// One day of the fitness model.
+#[derive(Debug, Clone, Copy)]
+pub struct FitnessPoint {
+    pub date: NaiveDate,
+    pub ctl: f64,
+    pub atl: f64,
+    pub tsb: f64,
+}
+
+/// CTL (42-day) and ATL (7-day) EWMA per day; TSB = CTL - ATL.
+/// Missing days count as zero load.
+pub fn fitness_series(loads: &[(NaiveDate, f64)]) -> Vec<FitnessPoint> {
+    let Some(first) = loads.first().map(|(d, _)| *d) else {
+        return Vec::new();
+    };
+    let last = loads.last().map(|(d, _)| *d).unwrap_or(first);
     let alpha_atl: f64 = 1.0 - (-1.0 / ATL_DAYS as f64).exp();
     let alpha_ctl: f64 = 1.0 - (-1.0 / CTL_DAYS as f64).exp();
     let mut atl = 0.0f64;
     let mut ctl = 0.0f64;
+    let mut out = Vec::new();
     let mut idx = 0usize;
     let mut day = first;
     while day <= last {
@@ -153,9 +164,21 @@ pub fn compute_fitness(loads: &[(NaiveDate, f64)]) -> Option<(f64, f64, f64)> {
         };
         atl = alpha_atl * load + (1.0 - alpha_atl) * atl;
         ctl = alpha_ctl * load + (1.0 - alpha_ctl) * ctl;
+        out.push(FitnessPoint {
+            date: day,
+            ctl,
+            atl,
+            tsb: ctl - atl,
+        });
         day += ChronoDuration::days(1);
     }
-    Some((ctl, atl, ctl - atl))
+    out
+}
+
+/// Final CTL/ATL/TSB after the last known day.
+pub fn compute_fitness(loads: &[(NaiveDate, f64)]) -> Option<(f64, f64, f64)> {
+    let p = fitness_series(loads).last().copied()?;
+    Some((p.ctl, p.atl, p.tsb))
 }
 
 pub fn run(conn: Connection) -> anyhow::Result<()> {
@@ -570,48 +593,116 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
         chunks[0],
     );
 
-    let last30: Vec<(f64, f64)> = app
-        .loads
+    const WINDOW_DAYS: usize = 90;
+    let window: Vec<FitnessPoint> = app
+        .fitness_points
         .iter()
         .rev()
-        .take(30)
-        .enumerate()
-        .map(|(i, (_, v))| (i as f64, *v))
+        .take(WINDOW_DAYS)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .copied()
         .collect();
-    let load_max = last30.iter().fold(1.0f64, |m, (_, v)| m.max(*v));
-    let datasets = vec![Dataset::default()
-        .name("Daily load")
-        .marker(symbols::Marker::Bar)
-        .graph_type(GraphType::Bar)
-        .style(Style::default().fg(Color::LightBlue))
-        .data(&last30)];
+
+    let n = window.len() as f64;
+    let ctl: Vec<(f64, f64)> = window
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i as f64, p.ctl))
+        .collect();
+    let atl: Vec<(f64, f64)> = window
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i as f64, p.atl))
+        .collect();
+    let tsb: Vec<(f64, f64)> = window
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i as f64, p.tsb))
+        .collect();
+    let zero: Vec<(f64, f64)> = vec![(0.0, 0.0), ((n - 1.0).max(0.0), 0.0)];
+
+    let mut y_min = tsb.iter().fold(0.0f64, |m, (_, v)| m.min(*v));
+    let mut y_max = ctl
+        .iter()
+        .chain(atl.iter())
+        .fold(1.0f64, |m, (_, v)| m.max(*v));
+    let span = (y_max - y_min).max(1.0);
+    y_min -= span * 0.1;
+    y_max += span * 0.1;
+
+    let datasets = vec![
+        Dataset::default()
+            .name("Fitness (CTL)")
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::LightGreen))
+            .data(&ctl),
+        Dataset::default()
+            .name("Fatigue (ATL)")
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::LightRed))
+            .data(&atl),
+        Dataset::default()
+            .name("TSB")
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::LightBlue))
+            .data(&tsb),
+        Dataset::default()
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::DarkGray))
+            .data(&zero),
+    ];
+    let first_label = window
+        .first()
+        .map(|p| p.date.format("%b %d").to_string())
+        .unwrap_or_default();
+    let last_label = window
+        .last()
+        .map(|p| p.date.format("%b %d").to_string())
+        .unwrap_or_else(|| "today".to_string());
     let chart = Chart::new(datasets)
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(" Training load · last 30 days "),
+                .title(" Load and form · last 90 days "),
+        )
+        .legend_position(Some(ratatui::widgets::LegendPosition::TopLeft))
+        .hidden_legend_constraints(
+            (ratatui::layout::Constraint::Ratio(1, 2), ratatui::layout::Constraint::Ratio(1, 2)).into(),
         )
         .x_axis(
             ratatui::widgets::Axis::default()
-                .bounds([0.0, 30.0])
-                .labels(vec![Line::from("-30d"), Line::from("today")]),
+                .bounds([0.0, (n - 1.0).max(1.0)])
+                .labels(vec![Line::from(first_label), Line::from(last_label)]),
         )
         .y_axis(
             ratatui::widgets::Axis::default()
-                .bounds([0.0, load_max * 1.1])
-                .labels(vec![Line::from("0"), Line::from(format!("{:.0}", load_max * 1.1))]),
+                .bounds([y_min, y_max])
+                .labels(vec![
+                    Line::from(format!("{:.0}", y_min)),
+                    Line::from("0"),
+                    Line::from(format!("{:.0}", y_max)),
+                ]),
         );
     f.render_widget(chart, chunks[1]);
 
-    if let Some((ctl, atl, tsb)) = app.fitness {
-        let (label, color) = fmt::form_status(tsb);
+    if let Some(p) = app.fitness_points.last() {
+        let (label, color) = fmt::form_status(p.tsb);
         let form_line = Line::from(vec![
             Span::raw("  Form (TSB) "),
             Span::styled(
-                fmt::format_form(tsb),
+                fmt::format_form(p.tsb),
                 Style::default().fg(color).bold(),
             ),
-            Span::raw(format!("  {label}   Fitness (CTL) {ctl:.1}   Fatigue (ATL) {atl:.1}")),
+            Span::raw(format!(
+                "  {label}   Fitness (CTL) {:.1}   Fatigue (ATL) {:.1}",
+                p.ctl, p.atl
+            )),
         ]);
         f.render_widget(Paragraph::new(form_line), chunks[2]);
     }
