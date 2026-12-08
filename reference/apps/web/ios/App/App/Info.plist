@@ -86,7 +86,12 @@
 =======
     <key>NSHealthShareUsageDescription</key>
     <string>OpenAthlete reads your workouts (route, heart rate, power), sleep, resting heart rate, HRV, weight and other daily values from Apple Health and sends them to your OpenAthlete account, to show them in your calendar and compute your training load. You choose what to share, and nothing is written to Apple Health.</string>
+<<<<<<< HEAD:reference/apps/web/ios/App/App/Info.plist
 >>>>>>> 77f61e7f (feat(ios): import Apple Health workouts and daily values):apps/web/ios/App/App/Info.plist
+=======
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>OpenAthlete only reads Apple Health and never writes to it: no workout or value is saved to Health. iOS asks every app that uses HealthKit for this description.</string>
+>>>>>>> f521c764 (fix(ios): add the Health update purpose string App Store Connect requires):apps/web/ios/App/App/Info.plist
     <key>NSMicrophoneUsageDescription</key>
     <string>OpenAthlete needs access to your microphone to record audio feedback for your
       activities.</string>
