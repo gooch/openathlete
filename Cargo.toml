@@ -9,9 +9,8 @@ chrono = { version = "0.4.45", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive"] }
 crossterm = "0.29.0"
 dirs = "7.0.0"
-duckdb = { version = "1.20001.0", features = ["chrono"] }
+duckdb = { version = "1.20001.0", features = ["bundled", "chrono"] }
 fitparser = "0.12.0"
-gpx = "0.10.0"
 quick-xml = "0.42.0"
 ratatui = "0.30.2"
 serde = { version = "1.0", features = ["derive"] }
