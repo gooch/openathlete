@@ -41,6 +41,7 @@ import {
   activityLinkCandidates,
   isSameLocalDay,
 } from './activity-link-candidates';
+import { CompetitionInfo } from './competition-info';
 
 interface P {
   event: CompetitionEvent | TrainingEvent;
@@ -249,6 +250,9 @@ export function TrainingCompetitionDetails({ event }: P) {
             </CardContent>
           </Card>
         </div>
+        {event.type === EVENT_TYPE.COMPETITION && (
+          <CompetitionInfo event={event} />
+        )}
         {event.description && (
           <Card>
             <CardHeader>
