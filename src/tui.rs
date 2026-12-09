@@ -141,12 +141,20 @@ pub struct FitnessPoint {
 }
 
 /// CTL (42-day) and ATL (7-day) EWMA per day; TSB = CTL - ATL.
-/// Missing days count as zero load.
+/// Missing days count as zero load, and the series always runs through
+/// today so rest days keep decaying fatigue (reference advanceFitness).
 pub fn fitness_series(loads: &[(NaiveDate, f64)]) -> Vec<FitnessPoint> {
+    fitness_series_until(loads, chrono::Utc::now().date_naive())
+}
+
+pub fn fitness_series_until(
+    loads: &[(NaiveDate, f64)],
+    today: NaiveDate,
+) -> Vec<FitnessPoint> {
     let Some(first) = loads.first().map(|(d, _)| *d) else {
         return Vec::new();
     };
-    let last = loads.last().map(|(d, _)| *d).unwrap_or(first);
+    let last = loads.last().map(|(d, _)| *d).unwrap_or(first).max(today);
     let alpha_atl: f64 = 1.0 - (-1.0 / ATL_DAYS as f64).exp();
     let alpha_ctl: f64 = 1.0 - (-1.0 / CTL_DAYS as f64).exp();
     let mut atl = 0.0f64;
@@ -717,17 +725,35 @@ mod tests {
         // one load of 100 on day one: CTL should decay slowly, ATL quickly
         let d0 = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
         let d1 = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
-        let (ctl, atl, tsb) = compute_fitness(&[(d0, 100.0), (d1, 0.0)]).unwrap();
+        let series = fitness_series_until(&[(d0, 100.0), (d1, 0.0)], d1);
+        assert_eq!(series.len(), 2);
+        let p = series.last().unwrap();
+        let (ctl, atl, tsb) = (p.ctl, p.atl, p.tsb);
         let a_atl: f64 = 1.0 - (-1.0f64 / 7.0).exp();
         let a_ctl: f64 = 1.0 - (-1.0f64 / 42.0).exp();
-        let atl_expected = a_atl * 100.0 * (1.0 - a_atl) + a_atl * 0.0;
         // after two days: day1 load, day2 zero
         let atl2 = a_atl * 0.0 + (1.0 - a_atl) * (a_atl * 100.0);
         assert!((atl - atl2).abs() < 1e-9);
-        let _ = atl_expected;
         let ctl2 = a_ctl * 0.0 + (1.0 - a_ctl) * (a_ctl * 100.0);
         assert!((ctl - ctl2).abs() < 1e-9);
         assert!((tsb - (ctl - atl)).abs() < 1e-9);
         assert!(atl > ctl);
+    }
+
+    #[test]
+    fn rest_days_extend_the_series_and_decay_fatigue() {
+        let d0 = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+        let d3 = NaiveDate::from_ymd_opt(2024, 1, 4).unwrap();
+        // last activity on d0; three rest days follow
+        let series = fitness_series_until(&[(d0, 100.0)], d3);
+        assert_eq!(series.len(), 4);
+        let day1 = &series[0];
+        let day4 = series.last().unwrap();
+        assert!((day1.date - d0).num_days() == 0);
+        assert!((day4.date - d3).num_days() == 0);
+        // ATL decays each rest day, so form (TSB) recovers toward CTL
+        assert!(day4.atl < day1.atl);
+        assert!(day4.tsb > day1.tsb);
+        assert!((day4.tsb - (day4.ctl - day4.atl)).abs() < 1e-9);
     }
 }
