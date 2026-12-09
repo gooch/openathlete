@@ -490,7 +490,8 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
                 ChartChannel::HeartRate => s.heart_rate,
                 ChartChannel::Power => s.power,
                 ChartChannel::Elevation => s.elevation_m,
-                ChartChannel::Pace | ChartChannel::Speed => s.speed_ms,
+                ChartChannel::Speed => s.speed_ms.map(|v| v * crate::format::MS_TO_KMH),
+                ChartChannel::Pace => s.speed_ms,
             }?;
             Some((s.time_s / 60.0, v))
         })
@@ -507,7 +508,7 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
             ChartChannel::HeartRate => "Heart Rate (bpm)",
             ChartChannel::Power => "Power (watts)",
             ChartChannel::Elevation => "Altitude (m)",
-            ChartChannel::Speed => "Speed (m/s)",
+            ChartChannel::Speed => "Speed (km/h)",
             _ => "",
         };
         (data, name)
@@ -533,7 +534,7 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
         ChartChannel::Power => "watts",
         ChartChannel::Elevation => "m",
         ChartChannel::Pace => "min/km",
-        ChartChannel::Speed => "m/s",
+        ChartChannel::Speed => "km/h",
     };
 
     let chart = Chart::new(datasets)
