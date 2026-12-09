@@ -32,7 +32,10 @@ import {
   readInstallAttribution,
   readSignupAttribution,
 } from '@/utils/signup-attribution';
+<<<<<<< HEAD:reference/apps/web/src/views/dashboard/onboarding/onboarding-view.tsx
 import { takeSignupIntent } from '@/utils/signup-intent';
+=======
+>>>>>>> 4bc23a46 (fix(auth): refresh onboarding profile before leaving the completion screen):apps/web/src/views/dashboard/onboarding/onboarding-view.tsx
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft } from 'lucide-react';
@@ -146,6 +149,7 @@ function localToday() {
 
 export function OnboardingView() {
   const navigate = useNavigate();
+  const cache = useQueryClient();
   const posthog = usePostHog();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
@@ -367,7 +371,11 @@ export function OnboardingView() {
     onSuccess: async (_, dto) => {
       finishedRef.current = true;
       // The route guard reads this cache, independently of auth.initialize().
+<<<<<<< HEAD:reference/apps/web/src/views/dashboard/onboarding/onboarding-view.tsx
       await queryClient.invalidateQueries({ queryKey: [userKeys.getMe] });
+=======
+      await cache.invalidateQueries({ queryKey: [userKeys.getMe] });
+>>>>>>> 4bc23a46 (fix(auth): refresh onboarding profile before leaving the completion screen):apps/web/src/views/dashboard/onboarding/onboarding-view.tsx
       posthog?.capture(AnalyticsEvent.onboarding_completed, {
         roles: dto.roles,
         acquisition_source:
