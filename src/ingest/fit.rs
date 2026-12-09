@@ -77,8 +77,7 @@ pub fn parse(bytes: &[u8]) -> anyhow::Result<ParsedActivity> {
                         "avg_cadence" => activity.avg_cadence = num(field),
                         "total_calories" => {
                             if activity.kilojoules.is_none() {
-                                activity.kilojoules =
-                                    num(field).map(|kcal| kcal * 4.184 / 1000.0);
+                                activity.kilojoules = num(field);
                             }
                         }
                         "total_work" => {
