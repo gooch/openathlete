@@ -58,19 +58,29 @@ export function AuthGuard({ children }: Props) {
       setChecked(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authenticated, navigate, user, isLoading]);
+  }, [authenticated, navigate, user, isLoading, pathname]);
 
   useEffect(() => {
     check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authenticated, user, isLoading]);
+  }, [authenticated, user, isLoading, pathname]);
 
+<<<<<<< HEAD:reference/apps/web/src/guards/auth/auth-guard.tsx
   const atOnboarding = pathname === getPath(['dashboard', 'onboarding']);
   useEffect(() => {
     if (atOnboarding && authenticated && user) setChecked(true);
   }, [atOnboarding, authenticated, user]);
 
   if (!checked) {
+=======
+  // A dashboard child can redirect too. Do not mount it while onboarding wins.
+  if (
+    !checked ||
+    (user &&
+      !user.onboardingCompleted &&
+      pathname !== getPath(['dashboard', 'onboarding']))
+  ) {
+>>>>>>> c5b81282 (fix(auth): keep dashboard redirects behind unfinished onboarding):apps/web/src/guards/auth/auth-guard.tsx
     return null;
   }
 

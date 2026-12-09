@@ -111,6 +111,51 @@ describe('AuthGuard', () => {
     });
   };
 
+  it('keeps a dashboard index redirect from replacing onboarding for a new account', async () => {
+    localStorage.setItem(ACCESS_TOKEN, tokenOf(2));
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/dashboard',
+          element: (
+            <AuthGuard>
+              <Outlet />
+            </AuthGuard>
+          ),
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/dashboard/calendar" replace />,
+            },
+            { path: 'calendar', element: <p>calendar</p> },
+            { path: 'onboarding', element: <p>onboarding</p> },
+          ],
+        },
+      ],
+      { initialEntries: ['/dashboard'] },
+    );
+    await act(async () =>
+      root.render(
+        <AuthProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthConsumer>
+              <RouterProvider router={router} />
+            </AuthConsumer>
+          </QueryClientProvider>
+        </AuthProvider>,
+      ),
+    );
+    await waitUntil(() => expect(container.textContent).toBe('onboarding'));
+    expect(router.state.location.pathname).toBe('/dashboard/onboarding');
+    await act(async () => {
+      await router.navigate('/dashboard/calendar');
+    });
+    await waitUntil(() =>
+      expect(router.state.location.pathname).toBe('/dashboard/onboarding'),
+    );
+    expect(container.textContent).toBe('onboarding');
+  });
+
   it('sends a new account to the onboarding after another one logged out in the same tab', async () => {
     localStorage.setItem(ACCESS_TOKEN, tokenOf(1));
     const router = createMemoryRouter(
