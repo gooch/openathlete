@@ -19,6 +19,10 @@ pub fn open(path: &Path) -> anyhow::Result<Connection> {
     }
     let conn = Connection::open(path)
         .with_context(|| format!("opening database at {}", path.display()))?;
+    // Truncate TIMESTAMPTZ values (daily_loads) by UTC day, like the
+    // reference app: the default follows the system timezone, which credits
+    // every workout to a different day and shifts the fitness series.
+    let _ = conn.execute_batch("SET TimeZone='UTC';");
     migrate(&conn)?;
     Ok(conn)
 }
@@ -503,7 +507,8 @@ pub fn update_profile(conn: &Connection, p: &AthleteProfile) -> anyhow::Result<(
     Ok(())
 }
 
-/// Per-day training load sums, for ATL/CTL/TSB.
+/// Per-day training load sums keyed by UTC day (db::open pins the session
+/// timezone), for ATL/CTL/TSB.
 pub fn daily_loads(conn: &Connection, days: i64) -> anyhow::Result<Vec<(chrono::NaiveDate, f64)>> {
     let _ = days;
     let mut stmt = conn.prepare(
@@ -517,6 +522,66 @@ pub fn daily_loads(conn: &Connection, days: i64) -> anyhow::Result<Vec<(chrono::
         })?
         .collect::<duckdb::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// Full sample stream of every activity, grouped per activity, so the load
+/// of stored activities can be recomputed with the current profile.
+pub fn per_activity_samples(conn: &Connection) -> anyhow::Result<Vec<(i64, Vec<Sample>)>> {
+    let mut stmt = conn.prepare(
+        "SELECT activity_id, time_s, heart_rate FROM samples ORDER BY activity_id, time_s",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, f64>(1)?,
+                r.get::<_, Option<f64>>(2)?,
+            ))
+        })?
+        .collect::<duckdb::Result<Vec<_>>>()?;
+    let mut out: Vec<(i64, Vec<Sample>)> = Vec::new();
+    for (activity_id, time_s, heart_rate) in rows {
+        let sample = Sample {
+            time_s,
+            heart_rate,
+            ..Default::default()
+        };
+        match out.last_mut() {
+            Some((last_id, series)) if *last_id == activity_id => series.push(sample),
+            _ => out.push((activity_id, vec![sample])),
+        }
+    }
+    Ok(out)
+}
+
+/// Average HR and durations of every activity, for the no-stream fallback.
+pub fn load_fallback_inputs(
+    conn: &Connection,
+) -> anyhow::Result<Vec<(i64, Option<f64>, Option<f64>, Option<f64>)>> {
+    let mut stmt = conn.prepare(
+        "SELECT activity_id, avg_heart_rate, moving_time_s, elapsed_time_s \
+         FROM activities ORDER BY activity_id",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Option<f64>>(1)?,
+                r.get::<_, Option<f64>>(2)?,
+                r.get::<_, Option<f64>>(3)?,
+            ))
+        })?
+        .collect::<duckdb::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn set_training_load(conn: &Connection, activity_id: i64, load: f64) -> anyhow::Result<()> {
+    conn.execute(
+        "UPDATE activities SET training_load = ? WHERE activity_id = ?",
+        duckdb::params![load, activity_id],
+    )
+    .context("updating training load")?;
+    Ok(())
 }
 
 pub struct Totals {

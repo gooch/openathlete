@@ -79,6 +79,41 @@ fn samples_and_laps_are_stored() {
 }
 
 #[test]
+fn recalculate_loads_uses_current_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = db::open(&dir.path().join("t.duckdb")).unwrap();
+
+    let (imported, _) = ingest::ingest_paths(&conn, &[fixture("synthetic-run.fit")]).unwrap();
+    assert_eq!(imported, 1);
+
+    // The fixture was ingested with the default profile; setting the
+    // athlete's real one must move the stored load on recalculation.
+    let before = db::list_activities(&conn, 10).unwrap()[0]
+        .training_load
+        .unwrap();
+    db::apply_profile_updates(
+        &conn,
+        &[
+            ("gender".into(), "male".into()),
+            ("hr-max".into(), "181".into()),
+            ("hr-rest".into(), "50".into()),
+        ],
+    )
+    .unwrap();
+
+    let (updated, skipped) = ingest::recalculate_loads(&conn).unwrap();
+    assert_eq!((updated, skipped), (1, 0));
+
+    let after = db::list_activities(&conn, 10).unwrap()[0]
+        .training_load
+        .unwrap();
+    assert!(
+        after > before,
+        "a higher reserve fraction raises TRIMP: {before} -> {after}"
+    );
+}
+
+#[test]
 fn profile_defaults_support_trimp() {
     let dir = tempfile::tempdir().unwrap();
     let conn = db::open(&dir.path().join("t.duckdb")).unwrap();

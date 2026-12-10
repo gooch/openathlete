@@ -3,7 +3,7 @@ pub mod gpx;
 pub mod tcx;
 
 use crate::db;
-use crate::metrics::{self, HR_MAX_DEFAULT, HR_REST_DEFAULT};
+use crate::metrics::{self, HR_MAX_DEFAULT};
 use crate::model::{ParsedActivity, Sport};
 use anyhow::Context;
 use sha2::{Digest, Sha256};
@@ -108,13 +108,16 @@ pub fn ingest_file(
 
     let profile = db::get_profile(conn)?;
     let male = profile.gender != "female";
-    let training_load = metrics::trimp(
-        &activity.samples,
-        profile.hr_max.max(HR_MAX_DEFAULT.min(profile.hr_max)),
-        profile.hr_rest,
-        male,
-    )
-    .or_else(|| fallback_trimp(&activity));
+    let hr_max = profile.hr_max.max(HR_MAX_DEFAULT.min(profile.hr_max));
+    let training_load = metrics::trimp(&activity.samples, hr_max, profile.hr_rest, male).or_else(|| {
+        fallback_trimp(
+            activity.avg_heart_rate,
+            activity.moving_time_s.or(activity.elapsed_time_s),
+            hr_max,
+            profile.hr_rest,
+            male,
+        )
+    });
 
     let activity_id = db::insert_activity(
         conn,
@@ -191,12 +194,53 @@ fn compute_missing(activity: &mut ParsedActivity) {
 }
 
 /// TRIMP from averages when the file has no heart-rate stream.
-fn fallback_trimp(activity: &ParsedActivity) -> Option<f64> {
-    let hr = activity.avg_heart_rate?;
-    let minutes = activity.moving_time_s.or(activity.elapsed_time_s)? / 60.0;
-    let (hr_max, hr_rest) = (HR_MAX_DEFAULT, HR_REST_DEFAULT);
+fn fallback_trimp(
+    avg_hr: Option<f64>,
+    seconds: Option<f64>,
+    hr_max: f64,
+    hr_rest: f64,
+    male: bool,
+) -> Option<f64> {
+    let (k, y) = if male { (1.92, 0.64) } else { (1.67, 0.86) };
+    let hr = avg_hr?;
+    let minutes = seconds? / 60.0;
     let hrr = (hr - hr_rest) / (hr_max - hr_rest);
-    (hrr > 0.0).then(|| minutes * hrr * 0.64 * (1.92 * hrr).exp())
+    (hrr > 0.0).then(|| minutes * hrr * y * (k * hrr).exp())
+}
+
+/// Recompute the training load of every stored activity with the current
+/// profile, like the reference app does after HR max or resting HR changed.
+/// Returns (updated, skipped): skipped activities have no usable heart-rate
+/// data and keep their stored load (or lack of it).
+pub fn recalculate_loads(conn: &duckdb::Connection) -> anyhow::Result<(usize, usize)> {
+    let profile = db::get_profile(conn)?;
+    let male = profile.gender != "female";
+    let hr_max = profile.hr_max.max(HR_MAX_DEFAULT.min(profile.hr_max));
+    let hr_rest = profile.hr_rest;
+
+    let mut streams = db::per_activity_samples(conn)?.into_iter().peekable();
+    let mut updated = 0usize;
+    let mut skipped = 0usize;
+    for (activity_id, avg_hr, moving, elapsed) in db::load_fallback_inputs(conn)? {
+        while matches!(streams.peek(), Some((stream_id, _)) if *stream_id < activity_id) {
+            streams.next();
+        }
+        let load = streams
+            .peek()
+            .filter(|(stream_id, _)| *stream_id == activity_id)
+            .and_then(|(_, series)| metrics::trimp(series, hr_max, hr_rest, male))
+            .or_else(|| {
+                fallback_trimp(avg_hr, moving.or(elapsed), hr_max, hr_rest, male)
+            });
+        match load {
+            Some(value) => {
+                db::set_training_load(conn, activity_id, value)?;
+                updated += 1;
+            }
+            None => skipped += 1,
+        }
+    }
+    Ok((updated, skipped))
 }
 
 pub fn ingest_paths(

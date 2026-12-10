@@ -19,6 +19,10 @@ struct Cli {
     #[arg(long, value_name = "KEY=VALUE", num_args = 1..)]
     set_profile: Vec<String>,
 
+    /// Recompute the training load of every activity with the current profile
+    #[arg(long)]
+    recalculate_loads: bool,
+
     /// Print the athlete profile and exit
     #[arg(long)]
     show_profile: bool,
@@ -37,6 +41,15 @@ fn main() -> anyhow::Result<()> {
 
     if cli.show_profile {
         println!("{}", format_profile(&db::get_profile(&conn)?));
+        did_something = true;
+    }
+
+    if cli.recalculate_loads {
+        let (updated, skipped) = ingest::recalculate_loads(&conn)?;
+        println!(
+            "done: {updated} activities recalculated, {skipped} without heart-rate data ({})",
+            db_path.display()
+        );
         did_something = true;
     }
 
