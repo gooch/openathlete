@@ -641,7 +641,14 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
     y_min -= span * 0.1;
     y_max += span * 0.1;
 
+    // Datasets draw in order, last on top: the zero line goes first so the
+    // data lines stay visible where they cross it.
     let datasets = vec![
+        Dataset::default()
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::DarkGray))
+            .data(&zero),
         Dataset::default()
             .name("Fitness (CTL)")
             .marker(symbols::Marker::Braille)
@@ -660,11 +667,6 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
             .graph_type(GraphType::Line)
             .style(Style::default().fg(Color::LightBlue))
             .data(&tsb),
-        Dataset::default()
-            .marker(symbols::Marker::Braille)
-            .graph_type(GraphType::Line)
-            .style(Style::default().fg(Color::DarkGray))
-            .data(&zero),
     ];
     let first_label = window
         .first()
