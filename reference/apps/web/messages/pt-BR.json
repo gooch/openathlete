@@ -4457,6 +4457,18 @@
   "workout_zwo_free_ride": "Blocos sem potência viram pedalada livre, sem controle automático de resistência.",
   "workout_zwo_ftp_missing": "Adicione seu FTP de ciclismo nas Métricas para exportar metas em watts.",
   "workout_zwo_limit": "A exportação permite até 250 blocos expandidos e seis horas.",
+<<<<<<< HEAD:reference/apps/web/messages/pt-BR.json
   "workout_zwo_unsupported": "Este treino contém metas ou durações incompatíveis. Use blocos de ciclismo por tempo com potência, cadência ou RPE."
 >>>>>>> afe0f405 (feat(web): download planned cycling workouts as ZWO (#247)):apps/web/messages/pt-BR.json
+=======
+  "workout_zwo_unsupported": "Este treino contém metas ou durações incompatíveis. Use blocos de ciclismo por tempo com potência, cadência ou RPE.",
+  "session_mark_done": "Marcar como feita",
+  "session_mark_done_hint": "Para uma sessão feita sem gravá-la. Ela conta como feita, com o que você informar aqui, sem ritmo, frequência cardíaca nem carga. Uma atividade vinculada depois a substitui.",
+  "session_done_unrecorded": "Feita, sem gravação",
+  "session_done_note": "Nota",
+  "session_marked_done": "Sessão marcada como feita",
+  "session_unmark_done": "Não feita",
+  "session_unmarked_done": "Sessão de volta ao planejado",
+  "session_mark_done_failed": "Não foi possível atualizar a sessão"
+>>>>>>> 3e1d1c83 (feat(calendar): mark a planned session done without a recording):apps/web/messages/pt-BR.json
 }

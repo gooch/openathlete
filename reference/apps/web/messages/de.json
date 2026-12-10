@@ -4457,6 +4457,18 @@
   "workout_zwo_free_ride": "Blöcke ohne Leistungsvorgabe werden zu freiem Fahren ohne automatische Widerstandssteuerung.",
   "workout_zwo_ftp_missing": "Trage deinen Rad-FTP unter Messwerte ein, um Wattvorgaben zu exportieren.",
   "workout_zwo_limit": "Der Export ist auf 250 aufgelöste Blöcke und sechs Stunden begrenzt.",
+<<<<<<< HEAD:reference/apps/web/messages/de.json
   "workout_zwo_unsupported": "Dieses Training enthält nicht unterstützte Ziele oder Dauern. Verwende zeitbasierte Radblöcke mit Leistung, Trittfrequenz oder RPE."
 >>>>>>> afe0f405 (feat(web): download planned cycling workouts as ZWO (#247)):apps/web/messages/de.json
+=======
+  "workout_zwo_unsupported": "Dieses Training enthält nicht unterstützte Ziele oder Dauern. Verwende zeitbasierte Radblöcke mit Leistung, Trittfrequenz oder RPE.",
+  "session_mark_done": "Als erledigt markieren",
+  "session_mark_done_hint": "Für eine Einheit, die du ohne Aufzeichnung gemacht hast. Sie zählt als erledigt, mit deinen Angaben hier, ohne Pace, Herzfrequenz oder Belastung. Eine später verknüpfte Aktivität ersetzt sie.",
+  "session_done_unrecorded": "Erledigt, ohne Aufzeichnung",
+  "session_done_note": "Notiz",
+  "session_marked_done": "Einheit als erledigt markiert",
+  "session_unmark_done": "Nicht erledigt",
+  "session_unmarked_done": "Einheit wieder geplant",
+  "session_mark_done_failed": "Die Einheit konnte nicht aktualisiert werden"
+>>>>>>> 3e1d1c83 (feat(calendar): mark a planned session done without a recording):apps/web/messages/de.json
 }
