@@ -12,6 +12,12 @@ pub const HR_REST_DEFAULT: f64 = 60.0;
 pub const ATL_DAYS: u32 = 7;
 pub const CTL_DAYS: u32 = 42;
 
+/// EWMA weight of a single day's load for a time constant of `days`
+/// (1 - exp(-1/days), as in the reference implementation).
+pub fn ema_alpha(days: f64) -> f64 {
+    1.0 - (-1.0 / days).exp()
+}
+
 const EARTH_RADIUS_M: f64 = 6_371_000.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,7 +180,9 @@ pub fn mean_of(values: impl Iterator<Item = f64>) -> Option<f64> {
 }
 
 pub fn max_of(values: impl Iterator<Item = f64>) -> Option<f64> {
-    values.fold(None, |acc: Option<f64>, v| Some(acc.map_or(v, |m| m.max(v))))
+    values.fold(None, |acc: Option<f64>, v| {
+        Some(acc.map_or(v, |m| m.max(v)))
+    })
 }
 
 /// Coggan normalized power: 30 s rolling mean, then the quartic root mean square.
@@ -266,7 +274,9 @@ pub fn average_gap_speed(samples: &[Sample]) -> Option<f64> {
         }
         let speed = (dists[j].unwrap() - dists[j - 1].unwrap()) / dt;
         let mut lo = j;
-        while lo > 0 && dists[lo].is_some() && dists[j].unwrap() - dists[lo].unwrap() <= window_m / 2.0
+        while lo > 0
+            && dists[lo].is_some()
+            && dists[j].unwrap() - dists[lo].unwrap() <= window_m / 2.0
         {
             lo -= 1;
         }
@@ -277,7 +287,12 @@ pub fn average_gap_speed(samples: &[Sample]) -> Option<f64> {
         {
             hi += 1;
         }
-        match (dists[lo], dists[hi], samples[lo].elevation_m, samples[hi].elevation_m) {
+        match (
+            dists[lo],
+            dists[hi],
+            samples[lo].elevation_m,
+            samples[hi].elevation_m,
+        ) {
             (Some(dl), Some(dh), Some(el), Some(eh)) if dh - dl > 1.0 => {
                 let grade = (eh - el) / (dh - dl);
                 values.push(speed * minetti_cost(grade) / minetti_cost(0.0));

@@ -1,11 +1,13 @@
 use crate::db::{self, ActivityRow};
+use crate::fitness::{self, FitnessPoint, Phase, ProjectionPoint};
 use crate::format as fmt;
-use crate::metrics::{ATL_DAYS, CTL_DAYS};
 use crate::model::Sport;
+use crate::race_plan;
 use anyhow::Context;
-use chrono::{Duration as ChronoDuration, NaiveDate};
+use chrono::NaiveDate;
 use crossterm::event::{self, Event as CEvent, KeyCode, KeyEventKind, KeyModifiers};
 use duckdb::Connection;
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::symbols;
@@ -13,7 +15,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, Chart, Dataset, GraphType, Paragraph, Row, Table, TableState, Tabs,
 };
-use ratatui::Frame;
 
 #[derive(Clone, Copy, PartialEq)]
 enum View {
@@ -39,6 +40,16 @@ impl ChartChannel {
             ChartChannel::Elevation => ChartChannel::Pace,
             ChartChannel::Pace => ChartChannel::Speed,
             ChartChannel::Speed => ChartChannel::HeartRate,
+        }
+    }
+
+    fn prev(self) -> Self {
+        match self {
+            ChartChannel::HeartRate => ChartChannel::Speed,
+            ChartChannel::Power => ChartChannel::HeartRate,
+            ChartChannel::Elevation => ChartChannel::Power,
+            ChartChannel::Pace => ChartChannel::Elevation,
+            ChartChannel::Speed => ChartChannel::Pace,
         }
     }
 
@@ -72,6 +83,7 @@ struct App {
     channel: ChartChannel,
     profile: db::AthleteProfile,
     fitness_points: Vec<FitnessPoint>,
+    projection: Vec<ProjectionPoint>,
 }
 
 impl App {
@@ -79,7 +91,8 @@ impl App {
         let activities = db::list_activities(conn, 1000)?;
         let profile = db::get_profile(conn)?;
         let loads = db::daily_loads(conn, 180)?;
-        let fitness_points = fitness_series(&loads);
+        let fitness_points = fitness::fitness_series(&loads);
+        let projection = build_projection(conn, &activities, &loads, &fitness_points)?;
         let mut list_state = TableState::default();
         if !activities.is_empty() {
             list_state.select(Some(0));
@@ -93,6 +106,7 @@ impl App {
             channel: ChartChannel::HeartRate,
             profile,
             fitness_points,
+            projection,
         })
     }
 
@@ -131,62 +145,63 @@ impl App {
     }
 }
 
-/// One day of the fitness model.
-#[derive(Debug, Clone, Copy)]
-pub struct FitnessPoint {
-    pub date: NaiveDate,
-    pub ctl: f64,
-    pub atl: f64,
-    pub tsb: f64,
-}
-
-/// CTL (42-day) and ATL (7-day) EWMA per day; TSB = CTL - ATL.
-/// Missing days count as zero load, and the series always runs through
-/// today so rest days keep decaying fatigue (reference advanceFitness).
-pub fn fitness_series(loads: &[(NaiveDate, f64)]) -> Vec<FitnessPoint> {
-    fitness_series_until(loads, chrono::Utc::now().date_naive())
-}
-
-pub fn fitness_series_until(
+/// Projection through the planned races: generate ramp/taper plans from the
+/// athlete's history and roll the fitness model forward over them.
+pub fn build_projection(
+    conn: &Connection,
+    activities: &[ActivityRow],
     loads: &[(NaiveDate, f64)],
+    fitness_points: &[FitnessPoint],
+) -> anyhow::Result<Vec<ProjectionPoint>> {
+    let races = db::list_races(conn)?;
+    let today = chrono::Utc::now().date_naive();
+    Ok(projection_from_inputs(
+        activities,
+        loads,
+        fitness_points,
+        &races,
+        today,
+    ))
+}
+
+fn projection_from_inputs(
+    activities: &[ActivityRow],
+    loads: &[(NaiveDate, f64)],
+    fitness_points: &[FitnessPoint],
+    races: &[db::PlannedRace],
     today: NaiveDate,
-) -> Vec<FitnessPoint> {
-    let Some(first) = loads.first().map(|(d, _)| *d) else {
+) -> Vec<ProjectionPoint> {
+    let Some(seed) = fitness_points.last() else {
         return Vec::new();
     };
-    let last = loads.last().map(|(d, _)| *d).unwrap_or(first).max(today);
-    let alpha_atl: f64 = 1.0 - (-1.0 / ATL_DAYS as f64).exp();
-    let alpha_ctl: f64 = 1.0 - (-1.0 / CTL_DAYS as f64).exp();
-    let mut atl = 0.0f64;
-    let mut ctl = 0.0f64;
-    let mut out = Vec::new();
-    let mut idx = 0usize;
-    let mut day = first;
-    while day <= last {
-        let load = if idx < loads.len() && loads[idx].0 == day {
-            let v = loads[idx].1;
-            idx += 1;
-            v
-        } else {
-            0.0
-        };
-        atl = alpha_atl * load + (1.0 - alpha_atl) * atl;
-        ctl = alpha_ctl * load + (1.0 - alpha_ctl) * ctl;
-        out.push(FitnessPoint {
-            date: day,
-            ctl,
-            atl,
-            tsb: ctl - atl,
-        });
-        day += ChronoDuration::days(1);
+    let races: Vec<race_plan::Race> = races
+        .iter()
+        .filter(|r| r.race_date > today && r.distance_km.is_some())
+        .map(|r| race_plan::Race {
+            event_name: r.event_name.clone(),
+            race_date: r.race_date,
+            distance_km: r.distance_km.unwrap_or_default(),
+        })
+        .collect();
+    if races.is_empty() {
+        return Vec::new();
     }
-    out
-}
-
-/// Final CTL/ATL/TSB after the last known day.
-pub fn compute_fitness(loads: &[(NaiveDate, f64)]) -> Option<(f64, f64, f64)> {
-    let p = fitness_series(loads).last().copied()?;
-    Some((p.ctl, p.atl, p.tsb))
+    let runs: Vec<race_plan::RunEffort> = activities
+        .iter()
+        .filter_map(|a| {
+            if !Sport::from_str(&a.sport).is_some_and(|s| s.is_running()) {
+                return None;
+            }
+            Some(race_plan::RunEffort {
+                date: a.start_time.date_naive(),
+                trimp: a.training_load?,
+                distance_m: a.distance_m?,
+            })
+        })
+        .collect();
+    let trimp_per_km = race_plan::race_trimp_per_km(&runs, today);
+    let planned = race_plan::generate_race_plans(loads, &races, trimp_per_km, today);
+    fitness::project_fitness(seed.date, seed.ctl, seed.atl, &planned)
 }
 
 pub fn run(conn: Connection) -> anyhow::Result<()> {
@@ -200,9 +215,7 @@ fn run_app(terminal: &mut ratatui::DefaultTerminal, conn: Connection) -> anyhow:
     let mut app = App::new(&conn)?;
     while !app.should_quit {
         terminal.draw(|f| draw(f, &app))?;
-        if let CEvent::Key(key) =
-            event::read().context("terminal event")?
-        {
+        if let CEvent::Key(key) = event::read().context("terminal event")? {
             if key.kind == KeyEventKind::Press {
                 handle_key(&mut app, &conn, key.code, key.modifiers);
             }
@@ -226,12 +239,16 @@ fn handle_key(app: &mut App, conn: &Connection, code: KeyCode, mods: KeyModifier
             _ => {}
         },
         View::Detail => match code {
-            KeyCode::Esc | KeyCode::Char('b') | KeyCode::Left => {
+            KeyCode::Esc | KeyCode::Char('b') => {
                 app.detail = None;
                 app.view = View::Activities;
             }
-            KeyCode::Char('q') | KeyCode::Char('Q') => app.should_quit = true,
-            KeyCode::Char('h') | KeyCode::Right => app.channel = app.channel.next(),
+            KeyCode::Char('h') | KeyCode::Left => app.channel = app.channel.prev(),
+            KeyCode::Char('l') | KeyCode::Right => app.channel = app.channel.next(),
+            KeyCode::Char('q') | KeyCode::Char('Q') => {
+                app.detail = None;
+                app.view = View::Activities;
+            }
             _ => {}
         },
         View::Athlete => match code {
@@ -275,7 +292,7 @@ fn draw(f: &mut Frame, app: &App) {
 
     let hint = match app.view {
         View::Activities => "↑/↓ move · Enter open · Tab athlete · q quit",
-        View::Detail => "h next chart · Esc back · q quit",
+        View::Detail => "h/l prev/next chart · Esc back · q back",
         View::Athlete => "↑/↓ move · Enter open · Tab activities · q quit",
     };
     f.render_widget(
@@ -311,24 +328,17 @@ fn draw_activities(f: &mut Frame, app: &App, area: Rect) {
                 acc.2 + a.training_load.unwrap_or(0.0),
             )
         });
-    let header = Row::new([
-        "Date",
-        "Sport",
-        "Name",
-        "Duration",
-        "Distance",
-        "Load",
-    ])
-    .style(Style::default().bold().underlined());
+    let header = Row::new(["Date", "Sport", "Name", "Duration", "Distance", "Load"])
+        .style(Style::default().bold().underlined());
     let rows = app.activities.iter().map(|a| {
         Row::new(vec![
             a.start_time.format("%Y-%m-%d %H:%M").to_string(),
             fmt::sport_icon(&a.sport).to_string(),
             a.name.clone(),
-            fmt::format_compact_duration(a.moving_time_s.unwrap_or(a.elapsed_time_s.unwrap_or(0.0))),
-            a.distance_m
-                .map(fmt::format_compact_km)
-                .unwrap_or_default(),
+            fmt::format_compact_duration(
+                a.moving_time_s.unwrap_or(a.elapsed_time_s.unwrap_or(0.0)),
+            ),
+            a.distance_m.map(fmt::format_compact_km).unwrap_or_default(),
             a.training_load
                 .map(|t| format!("{} TRIMP", t.round() as i64))
                 .unwrap_or_default(),
@@ -351,7 +361,11 @@ fn draw_activities(f: &mut Frame, app: &App, area: Rect) {
             fmt::format_duration(totals.1),
             totals.2.round() as i64
         )))
-        .row_highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD));
+        .row_highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        );
     f.render_stateful_widget(table, area, &mut list_state_clone(&app.list_state));
 }
 
@@ -365,8 +379,8 @@ fn draw_detail(f: &mut Frame, app: &App, area: Rect) {
     let Some((activity, samples, laps)) = &app.detail else {
         return;
     };
-    let cols = Layout::horizontal([Constraint::Percentage(38), Constraint::Percentage(62)])
-        .split(area);
+    let cols =
+        Layout::horizontal([Constraint::Percentage(38), Constraint::Percentage(62)]).split(area);
     draw_stats(f, activity, laps, cols[0]);
     draw_chart(f, app, samples, cols[1]);
 }
@@ -395,7 +409,11 @@ fn draw_stats(f: &mut Frame, a: &ActivityRow, laps: &[db::LapRow], area: Rect) {
     }
     if let Some(v) = a.avg_speed_ms {
         stat(
-            if sport.uses_pace() { "Pace" } else { "Average Speed" },
+            if sport.uses_pace() {
+                "Pace"
+            } else {
+                "Average Speed"
+            },
             fmt::format_speed(v, sport),
         );
     }
@@ -475,8 +493,7 @@ fn draw_stats(f: &mut Frame, a: &ActivityRow, laps: &[db::LapRow], area: Rect) {
     }
 
     f.render_widget(
-        Paragraph::new(lines)
-            .block(Block::default().borders(Borders::ALL).title(" Summary ")),
+        Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title(" Summary ")),
         area,
     );
 }
@@ -517,12 +534,14 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
     if y_max <= 0.0 {
         y_max = 1.0;
     }
-    let datasets = vec![Dataset::default()
-        .name(chart_name)
-        .marker(symbols::Marker::Dot)
-        .style(Style::default().fg(channel.color()))
-        .graph_type(GraphType::Line)
-        .data(&chart_data)];
+    let datasets = vec![
+        Dataset::default()
+            .name(chart_name)
+            .marker(symbols::Marker::Dot)
+            .style(Style::default().fg(channel.color()))
+            .graph_type(GraphType::Line)
+            .data(&chart_data),
+    ];
 
     let x_max = samples
         .last()
@@ -553,7 +572,10 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
             ratatui::widgets::Axis::default()
                 .title(unit)
                 .bounds([0.0, y_max * 1.1])
-                .labels(vec![Line::from("0"), Line::from(format!("{:.0}", y_max * 1.1))]),
+                .labels(vec![
+                    Line::from("0"),
+                    Line::from(format!("{:.0}", y_max * 1.1)),
+                ]),
         );
     f.render_widget(chart, area);
 }
@@ -597,12 +619,12 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
         row("FTP (run)", format!("{ftp} W"));
     }
     f.render_widget(
-        Paragraph::new(lines)
-            .block(Block::default().borders(Borders::ALL).title(" Profile ")),
+        Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title(" Profile ")),
         chunks[0],
     );
 
     const WINDOW_DAYS: usize = 90;
+    const PROJECTION_DAYS: usize = 90;
     let window: Vec<FitnessPoint> = app
         .fitness_points
         .iter()
@@ -613,8 +635,15 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
         .rev()
         .copied()
         .collect();
+    let projection: Vec<ProjectionPoint> = app
+        .projection
+        .iter()
+        .take(PROJECTION_DAYS)
+        .cloned()
+        .collect();
 
-    let n = window.len() as f64;
+    let n_actual = window.len();
+    let n_total = n_actual + projection.len();
     let ctl: Vec<(f64, f64)> = window
         .iter()
         .enumerate()
@@ -630,20 +659,46 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
         .enumerate()
         .map(|(i, p)| (i as f64, p.tsb))
         .collect();
-    let zero: Vec<(f64, f64)> = vec![(0.0, 0.0), ((n - 1.0).max(0.0), 0.0)];
+    let zero: Vec<(f64, f64)> = vec![(0.0, 0.0), ((n_total as f64 - 1.0).max(0.0), 0.0)];
 
-    let mut y_min = tsb.iter().fold(0.0f64, |m, (_, v)| m.min(*v));
+    // planned segments bridge from the last actual day so the lines connect
+    let bridge = window
+        .last()
+        .map(|p| (Some(p.ctl), Some(p.atl), Some(p.tsb)))
+        .unwrap_or((None, None, None));
+    let ctl_p = planned_series(&projection, n_actual, bridge.0, |p| p.ctl);
+    let atl_p = planned_series(&projection, n_actual, bridge.1, |p| p.atl);
+    let tsb_p = planned_series(&projection, n_actual, bridge.2, |p| p.tsb);
+
+    let mut y_min = tsb
+        .iter()
+        .chain(tsb_p.iter())
+        .fold(0.0f64, |m, (_, v)| m.min(*v));
     let mut y_max = ctl
         .iter()
         .chain(atl.iter())
+        .chain(ctl_p.iter())
+        .chain(atl_p.iter())
         .fold(1.0f64, |m, (_, v)| m.max(*v));
     let span = (y_max - y_min).max(1.0);
     y_min -= span * 0.1;
     y_max += span * 0.1;
 
+    // dotted vertical marker at every projected race day
+    let race_lines: Vec<Vec<(f64, f64)>> = projection
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.phase == Phase::Race)
+        .map(|(j, _)| {
+            let x = (n_actual + j) as f64;
+            vec![(x, y_min), (x, y_max)]
+        })
+        .collect();
+
     // Datasets draw in order, last on top: the zero line goes first so the
-    // data lines stay visible where they cross it.
-    let datasets = vec![
+    // data lines stay visible where they cross it; actual solid lines, then
+    // the dimmer dotted planned lines, then race-day markers.
+    let mut datasets = vec![
         Dataset::default()
             .marker(symbols::Marker::Braille)
             .graph_type(GraphType::Line)
@@ -668,27 +723,58 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
             .style(Style::default().fg(Color::LightBlue))
             .data(&tsb),
     ];
+    if !projection.is_empty() {
+        for (data, name, color) in [
+            (&ctl_p, "CTL (planned)", Color::Green),
+            (&atl_p, "ATL (planned)", Color::Red),
+            (&tsb_p, "TSB (planned)", Color::Blue),
+        ] {
+            datasets.push(
+                Dataset::default()
+                    .name(name)
+                    .marker(symbols::Marker::Dot)
+                    .graph_type(GraphType::Line)
+                    .style(Style::default().fg(color))
+                    .data(data),
+            );
+        }
+        for pts in &race_lines {
+            datasets.push(
+                Dataset::default()
+                    .marker(symbols::Marker::Dot)
+                    .graph_type(GraphType::Line)
+                    .style(Style::default().fg(Color::LightRed))
+                    .data(pts),
+            );
+        }
+    }
     let first_label = window
         .first()
         .map(|p| p.date.format("%b %d").to_string())
         .unwrap_or_default();
-    let last_label = window
+    let last_label = projection
         .last()
         .map(|p| p.date.format("%b %d").to_string())
+        .or_else(|| window.last().map(|p| p.date.format("%b %d").to_string()))
         .unwrap_or_else(|| "today".to_string());
+    let title = if projection.is_empty() {
+        " Load and form · last 90 days "
+    } else {
+        " Load and form · last 90 days + projection "
+    };
     let chart = Chart::new(datasets)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Load and form · last 90 days "),
-        )
+        .block(Block::default().borders(Borders::ALL).title(title))
         .legend_position(Some(ratatui::widgets::LegendPosition::TopLeft))
         .hidden_legend_constraints(
-            (ratatui::layout::Constraint::Ratio(1, 2), ratatui::layout::Constraint::Ratio(1, 2)).into(),
+            (
+                ratatui::layout::Constraint::Ratio(1, 2),
+                ratatui::layout::Constraint::Ratio(1, 2),
+            )
+                .into(),
         )
         .x_axis(
             ratatui::widgets::Axis::default()
-                .bounds([0.0, (n - 1.0).max(1.0)])
+                .bounds([0.0, (n_total as f64 - 1.0).max(1.0)])
                 .labels(vec![Line::from(first_label), Line::from(last_label)]),
         )
         .y_axis(
@@ -702,61 +788,161 @@ fn draw_athlete(f: &mut Frame, app: &App, area: Rect) {
         );
     f.render_widget(chart, chunks[1]);
 
+    let mut lines: Vec<Line> = Vec::new();
     if let Some(p) = app.fitness_points.last() {
         let (label, color) = fmt::form_status(p.tsb);
-        let form_line = Line::from(vec![
+        lines.push(Line::from(vec![
             Span::raw("  Form (TSB) "),
-            Span::styled(
-                fmt::format_form(p.tsb),
-                Style::default().fg(color).bold(),
-            ),
+            Span::styled(fmt::format_form(p.tsb), Style::default().fg(color).bold()),
             Span::raw(format!(
                 "  {label}   Fitness (CTL) {:.1}   Fatigue (ATL) {:.1}",
                 p.ctl, p.atl
             )),
-        ]);
-        f.render_widget(Paragraph::new(form_line), chunks[2]);
+        ]));
     }
+    if let Some(race) = app.projection.iter().find(|p| p.phase == Phase::Race) {
+        let today = chrono::Utc::now().date_naive();
+        let days = (race.date - today).num_days();
+        let (label, color) = fmt::form_status(race.tsb);
+        let name = race
+            .event_name
+            .clone()
+            .unwrap_or_else(|| "race".to_string());
+        lines.push(Line::from(vec![
+            Span::raw("  Next race "),
+            Span::styled(format!("{name} (in {days}d)"), Style::default().bold()),
+            Span::raw("  projected form "),
+            Span::styled(
+                fmt::format_form(race.tsb),
+                Style::default().fg(color).bold(),
+            ),
+            Span::styled(format!(" {label}"), Style::default().fg(color)),
+        ]));
+    }
+    f.render_widget(Paragraph::new(lines), chunks[2]);
+}
+
+fn planned_series(
+    projection: &[ProjectionPoint],
+    offset: usize,
+    bridge: Option<f64>,
+    get: impl Fn(&ProjectionPoint) -> f64,
+) -> Vec<(f64, f64)> {
+    let mut out = Vec::with_capacity(projection.len() + 1);
+    if let Some(v) = bridge {
+        out.push((offset as f64 - 1.0, v));
+    }
+    out.extend(
+        projection
+            .iter()
+            .enumerate()
+            .map(|(j, p)| ((offset + j) as f64, get(p))),
+    );
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Duration as ChronoDuration;
 
-    #[test]
-    fn fitness_ewma_matches_reference_alphas() {
-        // one load of 100 on day one: CTL should decay slowly, ATL quickly
-        let d0 = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-        let d1 = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
-        let series = fitness_series_until(&[(d0, 100.0), (d1, 0.0)], d1);
-        assert_eq!(series.len(), 2);
-        let p = series.last().unwrap();
-        let (ctl, atl, tsb) = (p.ctl, p.atl, p.tsb);
-        let a_atl: f64 = 1.0 - (-1.0f64 / 7.0).exp();
-        let a_ctl: f64 = 1.0 - (-1.0f64 / 42.0).exp();
-        // after two days: day1 load, day2 zero
-        let atl2 = a_atl * 0.0 + (1.0 - a_atl) * (a_atl * 100.0);
-        assert!((atl - atl2).abs() < 1e-9);
-        let ctl2 = a_ctl * 0.0 + (1.0 - a_ctl) * (a_ctl * 100.0);
-        assert!((ctl - ctl2).abs() < 1e-9);
-        assert!((tsb - (ctl - atl)).abs() < 1e-9);
-        assert!(atl > ctl);
+    fn activity(days_ago: i64, distance_m: f64, trimp: f64) -> ActivityRow {
+        ActivityRow {
+            activity_id: 1,
+            name: "run".into(),
+            sport: "running".into(),
+            start_time: chrono::Utc::now() - chrono::Duration::days(days_ago),
+            moving_time_s: Some(3600.0),
+            elapsed_time_s: Some(3600.0),
+            distance_m: Some(distance_m),
+            elevation_gain_m: None,
+            avg_speed_ms: None,
+            max_speed_ms: None,
+            avg_heart_rate: None,
+            max_heart_rate: None,
+            avg_power: None,
+            max_power: None,
+            normalized_power: None,
+            avg_cadence: None,
+            average_gap_speed: None,
+            kilojoules: None,
+            training_load: Some(trimp),
+            device: None,
+            source_file: None,
+            file_format: None,
+        }
     }
 
     #[test]
-    fn rest_days_extend_the_series_and_decay_fatigue() {
-        let d0 = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-        let d3 = NaiveDate::from_ymd_opt(2024, 1, 4).unwrap();
-        // last activity on d0; three rest days follow
-        let series = fitness_series_until(&[(d0, 100.0)], d3);
-        assert_eq!(series.len(), 4);
-        let day1 = &series[0];
-        let day4 = series.last().unwrap();
-        assert!((day1.date - d0).num_days() == 0);
-        assert!((day4.date - d3).num_days() == 0);
-        // ATL decays each rest day, so form (TSB) recovers toward CTL
-        assert!(day4.atl < day1.atl);
-        assert!(day4.tsb > day1.tsb);
-        assert!((day4.tsb - (day4.ctl - day4.atl)).abs() < 1e-9);
+    fn planned_series_bridges_from_the_last_actual_day() {
+        let points = [ProjectionPoint {
+            date: NaiveDate::from_ymd_opt(2026, 1, 2).unwrap(),
+            load: 0.0,
+            phase: Phase::Build,
+            event_name: None,
+            race_date: None,
+            ctl: 50.0,
+            atl: 40.0,
+            tsb: 10.0,
+        }];
+        let series = planned_series(&points, 5, Some(42.0), |p| p.ctl);
+        assert_eq!(series, vec![(4.0, 42.0), (5.0, 50.0)]);
+    }
+
+    #[test]
+    fn projection_from_inputs_builds_a_continuous_plan() {
+        let today = chrono::Utc::now().date_naive();
+        let loads = vec![(today - ChronoDuration::days(5), 100.0)];
+        let fitness_points = fitness::fitness_series(&loads);
+        let activities = vec![activity(5, 10_000.0, 120.0)];
+        let races = vec![db::PlannedRace {
+            race_id: 1,
+            event_name: "Test 10K".into(),
+            race_date: today + ChronoDuration::days(30),
+            distance_km: Some(10.0),
+            sport: "run".into(),
+        }];
+        let projection =
+            projection_from_inputs(&activities, &loads, &fitness_points, &races, today);
+        assert_eq!(projection.len(), 30);
+        assert_eq!(projection[0].date, today + ChronoDuration::days(1));
+        let race_day = projection.last().unwrap();
+        assert_eq!(race_day.phase, Phase::Race);
+        assert_eq!(race_day.date, races[0].race_date);
+        assert_eq!(race_day.event_name.as_deref(), Some("Test 10K"));
+        // every day from tomorrow to the race is covered, phases in order
+        assert!(
+            projection
+                .windows(2)
+                .all(|w| (w[1].date - w[0].date).num_days() == 1)
+        );
+        assert!(
+            projection.iter().all(|p| p.phase != Phase::Taper
+                || p.date >= races[0].race_date - ChronoDuration::days(7))
+        );
+    }
+
+    #[test]
+    fn projection_needs_a_future_race_and_a_trimp_estimate() {
+        let today = chrono::Utc::now().date_naive();
+        let loads = vec![(today - ChronoDuration::days(5), 100.0)];
+        let fitness_points = fitness::fitness_series(&loads);
+        let activities = vec![activity(5, 10_000.0, 120.0)];
+        let empty: Vec<db::PlannedRace> = Vec::new();
+        assert!(
+            projection_from_inputs(&activities, &loads, &fitness_points, &empty, today).is_empty()
+        );
+        // runs without distance cannot seed a TRIMP/km estimate
+        let no_distance = vec![activity(5, 500.0, 120.0)];
+        let races = vec![db::PlannedRace {
+            race_id: 1,
+            event_name: "Test 10K".into(),
+            race_date: today + ChronoDuration::days(30),
+            distance_km: Some(10.0),
+            sport: "run".into(),
+        }];
+        assert!(
+            projection_from_inputs(&no_distance, &loads, &fitness_points, &races, today).is_empty()
+        );
     }
 }

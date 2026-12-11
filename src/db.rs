@@ -108,6 +108,15 @@ fn migrate(conn: &Connection) -> anyhow::Result<()> {
             source VARCHAR,
             UNIQUE (metric, date)
         );
+        CREATE SEQUENCE IF NOT EXISTS race_seq;
+        CREATE TABLE IF NOT EXISTS planned_races (
+            race_id BIGINT PRIMARY KEY DEFAULT nextval('race_seq'),
+            event_name VARCHAR NOT NULL,
+            race_date DATE NOT NULL,
+            distance_km DOUBLE,
+            sport VARCHAR DEFAULT 'run',
+            UNIQUE (event_name, race_date)
+        );
         "#,
     )
     .context("creating schema")?;
@@ -192,18 +201,10 @@ pub fn insert_activity(
     source_file: &str,
     file_format: &str,
 ) -> anyhow::Result<i64> {
-    let start = activity
-        .start_time
-        .context("activity has no start time")?;
-    let name = activity
-        .name
-        .clone()
-        .unwrap_or_else(|| {
-            crate::model::default_activity_name(
-                activity.sport.unwrap_or(Sport::Other),
-                start,
-            )
-        });
+    let start = activity.start_time.context("activity has no start time")?;
+    let name = activity.name.clone().unwrap_or_else(|| {
+        crate::model::default_activity_name(activity.sport.unwrap_or(Sport::Other), start)
+    });
     conn.execute(
         "INSERT INTO activities (external_id, name, sport, start_time, moving_time_s, \
          elapsed_time_s, distance_m, elevation_gain_m, elevation_loss_m, avg_speed_ms, \
@@ -247,7 +248,11 @@ pub fn insert_activity(
 }
 
 fn metrics_avg_speed(activity: &ParsedActivity) -> Option<f64> {
-    crate::metrics::avg_speed(activity.distance_m, activity.moving_time_s, activity.elapsed_time_s)
+    crate::metrics::avg_speed(
+        activity.distance_m,
+        activity.moving_time_s,
+        activity.elapsed_time_s,
+    )
 }
 
 fn activity_average_gap_speed(activity: &ParsedActivity) -> Option<f64> {
@@ -258,7 +263,11 @@ fn activity_average_gap_speed(activity: &ParsedActivity) -> Option<f64> {
     }
 }
 
-pub fn insert_samples(conn: &Connection, activity_id: i64, samples: &[Sample]) -> anyhow::Result<()> {
+pub fn insert_samples(
+    conn: &Connection,
+    activity_id: i64,
+    samples: &[Sample],
+) -> anyhow::Result<()> {
     let mut app = conn.appender("samples")?;
     for s in samples {
         app.append_row(duckdb::params![
@@ -308,9 +317,7 @@ pub fn insert_laps(
 }
 
 pub fn list_activities(conn: &Connection, limit: usize) -> anyhow::Result<Vec<ActivityRow>> {
-    let sql = format!(
-        "SELECT {ACTIVITY_COLUMNS} FROM activities ORDER BY start_time DESC LIMIT ?"
-    );
+    let sql = format!("SELECT {ACTIVITY_COLUMNS} FROM activities ORDER BY start_time DESC LIMIT ?");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
         .query_map([limit as i64], row_to_activity)?
@@ -422,7 +429,9 @@ pub fn get_profile(conn: &Connection) -> anyhow::Result<AthleteProfile> {
             Ok(AthleteProfile {
                 first_name: r.get(0)?,
                 last_name: r.get(1)?,
-                gender: r.get::<_, Option<String>>(2)?.unwrap_or_else(|| "other".into()),
+                gender: r
+                    .get::<_, Option<String>>(2)?
+                    .unwrap_or_else(|| "other".into()),
                 hr_max: r.get::<_, Option<f64>>(3)?.unwrap_or(190.0),
                 hr_rest: r.get::<_, Option<f64>>(4)?.unwrap_or(60.0),
                 weight_kg: r.get(5)?,
@@ -524,6 +533,75 @@ pub fn daily_loads(conn: &Connection, days: i64) -> anyhow::Result<Vec<(chrono::
     Ok(rows)
 }
 
+#[derive(Debug, Clone)]
+pub struct PlannedRace {
+    pub race_id: i64,
+    pub event_name: String,
+    pub race_date: chrono::NaiveDate,
+    pub distance_km: Option<f64>,
+    pub sport: String,
+}
+
+pub fn add_race(
+    conn: &Connection,
+    event_name: &str,
+    race_date: chrono::NaiveDate,
+    distance_km: Option<f64>,
+    sport: &str,
+) -> anyhow::Result<i64> {
+    let exists: i64 = conn.query_row(
+        "SELECT count(*) FROM planned_races WHERE event_name = ? AND race_date = ?",
+        duckdb::params![event_name, race_date],
+        |r| r.get(0),
+    )?;
+    if exists > 0 {
+        anyhow::bail!("race '{event_name}' on {race_date} already exists");
+    }
+    conn.execute(
+        "INSERT INTO planned_races (event_name, race_date, distance_km, sport) \
+         VALUES (?, ?, ?, ?)",
+        duckdb::params![event_name, race_date, distance_km, sport],
+    )?;
+    conn.query_row(
+        "SELECT race_id FROM planned_races WHERE event_name = ? AND race_date = ?",
+        duckdb::params![event_name, race_date],
+        |r| r.get(0),
+    )
+    .context("reading back race id")
+}
+
+pub fn list_races(conn: &Connection) -> anyhow::Result<Vec<PlannedRace>> {
+    let mut stmt = conn.prepare(
+        "SELECT race_id, event_name, race_date, distance_km, sport \
+         FROM planned_races ORDER BY race_date, event_name",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(PlannedRace {
+                race_id: r.get(0)?,
+                event_name: r.get(1)?,
+                race_date: r.get(2)?,
+                distance_km: r.get(3)?,
+                sport: r.get(4)?,
+            })
+        })?
+        .collect::<duckdb::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// Delete races matching a name or a YYYY-MM-DD date; returns how many rows
+/// were removed.
+pub fn remove_race(conn: &Connection, name_or_date: &str) -> anyhow::Result<usize> {
+    let n = match chrono::NaiveDate::parse_from_str(name_or_date, "%Y-%m-%d") {
+        Ok(date) => conn.execute("DELETE FROM planned_races WHERE race_date = ?", [date])?,
+        Err(_) => conn.execute(
+            "DELETE FROM planned_races WHERE event_name = ?",
+            [name_or_date],
+        )?,
+    };
+    Ok(n)
+}
+
 /// Full sample stream of every activity, grouped per activity, so the load
 /// of stored activities can be recomputed with the current profile.
 pub fn per_activity_samples(conn: &Connection) -> anyhow::Result<Vec<(i64, Vec<Sample>)>> {
@@ -605,4 +683,58 @@ pub fn totals(conn: &Connection) -> anyhow::Result<Totals> {
             })
         },
     )?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::NaiveDate;
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    fn conn() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        migrate(&c).unwrap();
+        c
+    }
+
+    #[test]
+    fn planned_races_round_trip() {
+        let conn = conn();
+        add_race(&conn, "Spring HM", d(2027, 2, 21), Some(21.1), "run").unwrap();
+        add_race(&conn, "10K", d(2026, 12, 5), None, "run").unwrap();
+        let races = list_races(&conn).unwrap();
+        assert_eq!(races.len(), 2);
+        // ordered by date
+        assert_eq!(races[0].event_name, "10K");
+        assert_eq!(races[0].race_date, d(2026, 12, 5));
+        assert_eq!(races[0].distance_km, None);
+        assert_eq!(races[1].event_name, "Spring HM");
+        assert_eq!(races[1].distance_km, Some(21.1));
+        assert_eq!(races[1].sport, "run");
+    }
+
+    #[test]
+    fn duplicate_race_is_rejected() {
+        let conn = conn();
+        add_race(&conn, "Spring HM", d(2027, 2, 21), Some(21.1), "run").unwrap();
+        let err = add_race(&conn, "Spring HM", d(2027, 2, 21), None, "run");
+        assert!(err.is_err());
+        // same name on another day is fine
+        add_race(&conn, "Spring HM", d(2027, 3, 7), Some(21.1), "run").unwrap();
+        assert_eq!(list_races(&conn).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn remove_race_by_name_or_date() {
+        let conn = conn();
+        add_race(&conn, "Spring HM", d(2027, 2, 21), Some(21.1), "run").unwrap();
+        add_race(&conn, "Fall 50k", d(2027, 10, 2), Some(50.0), "run").unwrap();
+        assert_eq!(remove_race(&conn, "Spring HM").unwrap(), 1);
+        assert_eq!(remove_race(&conn, "2027-10-02").unwrap(), 1);
+        assert!(list_races(&conn).unwrap().is_empty());
+        assert_eq!(remove_race(&conn, "nope").unwrap(), 0);
+    }
 }

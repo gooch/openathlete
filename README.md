@@ -27,6 +27,14 @@ openathlete
 openathlete --set-profile hr-max=185 hr-rest=55 gender=male weight=68.5
 openathlete --show-profile
 
+# Plan races: a ramp/taper load plan is generated per race, and ATL/CTL/TSB
+# are projected from today through race day in the Athlete view (race-day
+# TRIMP is estimated from your recent running history)
+openathlete --add-race name="Spring HM" date=2027-02-21 distance=21.1
+openathlete --list-races
+openathlete --show-plan
+openathlete --remove-race "Spring HM"    # or --remove-race 2027-02-21
+
 # Use a specific database file
 openathlete --db ~/training.duckdb --ingest run.gpx
 ```
@@ -40,7 +48,7 @@ is created on first run.
 | --- | --- |
 | Activities | `↑/↓` or `j/k` move · `Enter` open · `Tab` athlete · `q` quit |
 | Activity detail | `h` next chart (HR → power → altitude → pace → speed) · `Esc` back |
-| Athlete | profile, braille ATL/CTL/TSB line chart (last 90 days), Form (TSB) |
+| Athlete | profile, braille ATL/CTL/TSB line chart (last 90 days + race projection), Form (TSB) |
 
 ## What gets computed at ingest
 
@@ -61,4 +69,5 @@ Mirroring the reference implementation's formulas:
 
 `activities` (one row per file, keyed by SHA-256 of its bytes), `samples`
 (aligned per-second stream channels), `laps`, `athlete_profile` (single row),
-and `athlete_metrics` (typed daily wellness entries for future use).
+`athlete_metrics` (typed daily wellness entries for future use), and
+`planned_races` (future races driving the load plan and TSB projection).
