@@ -4,7 +4,6 @@ A local, terminal-first port of the [openathlete](./reference) training
 platform's athlete-facing functionality: ingest activity files, then explore
 them in a TUI. Everything is stored in a single DuckDB file — no server.
 
-## Build
 
 ```bash
 cargo build            # debug build (bundled DuckDB, statically linked)
