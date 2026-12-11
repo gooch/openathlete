@@ -91,7 +91,12 @@
 =======
     <key>NSHealthUpdateUsageDescription</key>
     <string>OpenAthlete only reads Apple Health and never writes to it: no workout or value is saved to Health. iOS asks every app that uses HealthKit for this description.</string>
+<<<<<<< HEAD:reference/apps/web/ios/App/App/Info.plist
 >>>>>>> f521c764 (fix(ios): add the Health update purpose string App Store Connect requires):apps/web/ios/App/App/Info.plist
+=======
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>OpenAthlete saves an image to your photos only when you choose "Save Image" while sharing it, such as your year in review.</string>
+>>>>>>> 51c1c878 (fix(ios): say why the app may save an image to Photos):apps/web/ios/App/App/Info.plist
     <key>NSMicrophoneUsageDescription</key>
     <string>OpenAthlete needs access to your microphone to record audio feedback for your
       activities.</string>
