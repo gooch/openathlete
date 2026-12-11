@@ -43,11 +43,11 @@ is created on first run.
 
 ## TUI
 
-| View | Keys |
-| --- | --- |
-| Activities | `↑/↓` or `j/k` move · `Enter` open · `Tab` athlete · `q` quit |
-| Activity detail | `h` next chart (HR → power → altitude → pace → speed) · `Esc` back |
-| Athlete | profile, braille ATL/CTL/TSB line chart (last 90 days + race projection), Form (TSB) |
+| View            | Keys                                                                                 |
+|-----------------|--------------------------------------------------------------------------------------|
+| Activities      | `↑/↓` or `j/k` move · `Enter` open · `Tab` athlete · `q` quit                        |
+| Activity detail | `h` next chart (HR → power → altitude → pace → speed) · `Esc` back                   |
+| Athlete         | profile, braille ATL/CTL/TSB line chart (last 90 days + race projection), Form (TSB) |
 
 ## What gets computed at ingest
 
