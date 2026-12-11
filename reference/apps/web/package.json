@@ -47,10 +47,15 @@
     "@fontsource-variable/fredoka": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
 <<<<<<< HEAD:reference/apps/web/package.json
+<<<<<<< HEAD:reference/apps/web/package.json
     "@fontsource-variable/geist-mono": "^5.3.0",
 =======
     "@garmin/fitsdk": "21.221.0",
 >>>>>>> a0fe3d5c (feat(world): record rides as FIT activities):apps/web/package.json
+=======
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@garmin/fitsdk": "21.221.0",
+>>>>>>> bdc9cf77 (feat(migration): drop any export, zip or folder, on the first step):apps/web/package.json
     "@hookform/resolvers": "^4.1.3",
     "@openathlete/shared": "workspace:*",
     "@radix-ui/react-avatar": "^1.3.1",
@@ -78,6 +83,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
+    "fflate": "^0.8.3",
     "firebase": "^12.19.0",
     "framer-motion": "^12.43.0",
     "html-to-image": "^1.11.13",
