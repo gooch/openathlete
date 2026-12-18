@@ -4272,7 +4272,12 @@
   "feature_coach_bulk_measures_body": "Trage ein Wiegen oder einen Testtag für alle Athleten in einem Raster ein, wie in einer Tabelle.",
   "feature_coach_monitoring_view_title": "Verlaufsansicht",
   "feature_coach_monitoring_view_body": "Belastung, HRV, Schlaf, Fragebögen und Körperwerte eines Athleten auf einem Bildschirm, Tag für Tag und Woche für Woche.",
+<<<<<<< HEAD:reference/apps/web/messages/de.json
 >>>>>>> 78c4ddc5 (feat(coach): alert coaches when a metric leaves the athlete's norm):apps/web/messages/de.json
+=======
+  "feature_training_check_title": "Der Trainings-Check, zuerst für Supporter",
+  "feature_training_check_body": "Ob du fitter wirst, abgelesen an deinem Puls bei gleicher Leistung im Flachen, mit der Unsicherheit der Antwort.",
+>>>>>>> fd4a9eb3 (feat(statistics): training check, is a runner getting fitter? (back end) (#192)):apps/web/messages/de.json
   "lab_overview_open": "Labor ansehen",
   "club_closed_staff": "Dieser Verein hat die Mitgliederzahl seines Tarifs erreicht. Sprich mit dem Inhaber, um weitere aufzunehmen.",
   "club_closed_join": "Dieser Verein nimmt vorerst keine neuen Mitglieder auf. Frag den Trainer.",

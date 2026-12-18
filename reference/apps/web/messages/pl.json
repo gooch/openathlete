@@ -4270,7 +4270,12 @@
   "feature_coach_bulk_measures_body": "Wpisz ważenie lub dzień testów dla wszystkich sportowców w jednej siatce, jak w arkuszu.",
   "feature_coach_monitoring_view_title": "Widok monitorowania",
   "feature_coach_monitoring_view_body": "Obciążenie, HRV, sen, ankiety i pomiary sportowca na jednym ekranie, dzień po dniu i tydzień po tygodniu.",
+<<<<<<< HEAD:reference/apps/web/messages/pl.json
 >>>>>>> 78c4ddc5 (feat(coach): alert coaches when a metric leaves the athlete's norm):apps/web/messages/pl.json
+=======
+  "feature_training_check_title": "Kontrola treningu, najpierw dla Supporterów",
+  "feature_training_check_body": "Czy poprawiasz formę: z tętna przy tym samym wysiłku na płaskim, razem z niepewnością odpowiedzi.",
+>>>>>>> fd4a9eb3 (feat(statistics): training check, is a runner getting fitter? (back end) (#192)):apps/web/messages/pl.json
   "lab_overview_open": "Zobacz Laboratorium",
   "club_closed_staff": "Ten klub osiągnął liczbę członków swojego planu. Porozmawiaj z właścicielem, aby przyjąć kolejnych.",
   "club_closed_join": "Ten klub na razie nie przyjmuje nowych członków. Zapytaj trenera.",

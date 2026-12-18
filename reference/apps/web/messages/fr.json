@@ -4272,7 +4272,12 @@
   "feature_coach_bulk_measures_body": "Saisissez une pesée ou un jour de tests pour tous les athlètes dans une seule grille, comme un tableur.",
   "feature_coach_monitoring_view_title": "Vue suivi",
   "feature_coach_monitoring_view_body": "La charge, la VFC, le sommeil, les questionnaires et les mesures d'un athlète sur un seul écran, jour par jour et semaine par semaine.",
+<<<<<<< HEAD:reference/apps/web/messages/fr.json
 >>>>>>> 78c4ddc5 (feat(coach): alert coaches when a metric leaves the athlete's norm):apps/web/messages/fr.json
+=======
+  "feature_training_check_title": "Le bilan d’entraînement, d’abord pour les Supporters",
+  "feature_training_check_body": "Savoir si vous progressez, d’après votre fréquence cardiaque au même effort sur le plat, avec l’incertitude de la réponse.",
+>>>>>>> fd4a9eb3 (feat(statistics): training check, is a runner getting fitter? (back end) (#192)):apps/web/messages/fr.json
   "lab_overview_open": "Voir le Labo",
   "club_closed_staff": "Ce club a atteint le nombre de membres de son plan. Voyez avec son propriétaire pour en accueillir d'autres.",
   "club_closed_join": "Ce club n'accepte pas de nouveaux membres pour l'instant. Demandez à son entraîneur.",
