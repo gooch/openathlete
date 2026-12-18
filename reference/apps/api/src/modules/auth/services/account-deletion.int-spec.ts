@@ -162,6 +162,14 @@ describe('AccountDeletionService (PostgreSQL)', () => {
       coach_notebook: 1,
       stored_file: 1,
 <<<<<<< HEAD:reference/apps/api/src/modules/auth/services/account-deletion.int-spec.ts
+<<<<<<< HEAD:reference/apps/api/src/modules/auth/services/account-deletion.int-spec.ts
+=======
+      world_badge: 1,
+      // The coach's club and session, without the notice about the athlete
+      club: 1,
+      club_member: 1,
+      club_session: 1,
+>>>>>>> 568e8af5 (feat(club): notify coaches when a missing target blocks a session (#273)):apps/api/src/modules/auth/services/account-deletion.int-spec.ts
       // The coach's library import and its template's item
       migration_import: 1,
       migration_item: 1,
