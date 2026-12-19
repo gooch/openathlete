@@ -1,4 +1,4 @@
-# openathlete (Rust)
+# openathlete TUI (Rust Slop Port)
 
 A local, terminal-first port of the [openathlete](./reference) training
 platform's athlete-facing functionality: ingest activity files, then explore
