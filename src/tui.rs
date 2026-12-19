@@ -72,6 +72,15 @@ impl ChartChannel {
             ChartChannel::Speed => Color::LightBlue,
         }
     }
+
+    fn has_data(self, samples: &[db::SampleRow]) -> bool {
+        samples.iter().any(|s| match self {
+            ChartChannel::HeartRate => s.heart_rate.is_some(),
+            ChartChannel::Power => s.power.is_some(),
+            ChartChannel::Elevation => s.elevation_m.is_some(),
+            ChartChannel::Speed | ChartChannel::Pace => s.speed_ms.is_some(),
+        })
+    }
 }
 
 struct App {
@@ -121,18 +130,33 @@ impl App {
             let samples = db::get_samples(conn, id).unwrap_or_default();
             let laps = db::get_laps(conn, id).unwrap_or_default();
             // pick the first channel that has data
-            self.channel = if samples.iter().any(|s| s.heart_rate.is_some()) {
-                ChartChannel::HeartRate
-            } else if samples.iter().any(|s| s.power.is_some()) {
-                ChartChannel::Power
-            } else if samples.iter().any(|s| s.elevation_m.is_some()) {
-                ChartChannel::Elevation
-            } else {
-                ChartChannel::Speed
-            };
+            self.channel = [
+                ChartChannel::HeartRate,
+                ChartChannel::Power,
+                ChartChannel::Elevation,
+                ChartChannel::Speed,
+            ]
+            .into_iter()
+            .find(|ch| ch.has_data(&samples))
+            .unwrap_or(ChartChannel::Speed);
             self.detail = Some((a, samples, laps));
             self.view = View::Detail;
         }
+    }
+
+    fn cycle_channel(&mut self, forward: bool) {
+        let Some((_, samples, _)) = self.detail.as_ref() else {
+            return;
+        };
+        let mut ch = if forward {
+            self.channel.next()
+        } else {
+            self.channel.prev()
+        };
+        while !ch.has_data(samples) && ch != self.channel {
+            ch = if forward { ch.next() } else { ch.prev() };
+        }
+        self.channel = ch;
     }
 
     fn move_selection(&mut self, delta: i32) {
@@ -243,8 +267,8 @@ fn handle_key(app: &mut App, conn: &Connection, code: KeyCode, mods: KeyModifier
                 app.detail = None;
                 app.view = View::Activities;
             }
-            KeyCode::Char('h') | KeyCode::Left => app.channel = app.channel.prev(),
-            KeyCode::Char('l') | KeyCode::Right => app.channel = app.channel.next(),
+            KeyCode::Char('h') | KeyCode::Left => app.cycle_channel(false),
+            KeyCode::Char('l') | KeyCode::Right => app.cycle_channel(true),
             KeyCode::Char('q') | KeyCode::Char('Q') => {
                 app.detail = None;
                 app.view = View::Activities;
@@ -498,6 +522,9 @@ fn draw_stats(f: &mut Frame, a: &ActivityRow, laps: &[db::LapRow], area: Rect) {
     );
 }
 
+const PACE_MIN_SPEED_MS: f64 = 0.3;
+const PACE_MAX_MIN_PER_KM: f64 = 20.0;
+
 fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
     let channel = app.channel;
     let data: Vec<(f64, f64)> = samples
@@ -517,7 +544,8 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
     let (chart_data, chart_name): (Vec<(f64, f64)>, &str) = if channel == ChartChannel::Pace {
         let pace: Vec<(f64, f64)> = data
             .iter()
-            .map(|(t, v)| (*t, (1000.0 / v.max(0.05)).min(15.0)))
+            .filter(|(_, v)| *v >= PACE_MIN_SPEED_MS)
+            .map(|(t, v)| (*t, (1000.0 / *v / 60.0).min(PACE_MAX_MIN_PER_KM)))
             .collect();
         (pace, "Pace (min/km)")
     } else {
@@ -574,7 +602,11 @@ fn draw_chart(f: &mut Frame, app: &App, samples: &[db::SampleRow], area: Rect) {
                 .bounds([0.0, y_max * 1.1])
                 .labels(vec![
                     Line::from("0"),
-                    Line::from(format!("{:.0}", y_max * 1.1)),
+                    Line::from(if channel == ChartChannel::Pace {
+                        format!("{:.1}", y_max * 1.1)
+                    } else {
+                        format!("{:.0}", y_max * 1.1)
+                    }),
                 ]),
         );
     f.render_widget(chart, area);
