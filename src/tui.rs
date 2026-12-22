@@ -5,25 +5,27 @@ use crate::model::Sport;
 use crate::race_plan;
 use anyhow::Context;
 use chrono::NaiveDate;
-use crossterm::event::{self, Event as CEvent, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{self, Event as CEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use duckdb::Connection;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::symbols;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Block, Borders, Chart, Dataset, GraphType, Paragraph, Row, Table, TableState, Tabs,
+    Block, Borders, Chart, Clear, Dataset, GraphType, Paragraph, Row, Table, TableState, Tabs,
 };
+use tui_input::Input;
+use tui_input::backend::crossterm::to_input_request;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum View {
     Activities,
     Detail,
     Athlete,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum ChartChannel {
     HeartRate,
     Power,
@@ -83,6 +85,7 @@ impl ChartChannel {
     }
 }
 
+#[derive(Debug)]
 struct App {
     view: View,
     should_quit: bool,
@@ -93,6 +96,7 @@ struct App {
     profile: db::AthleteProfile,
     fitness_points: Vec<FitnessPoint>,
     projection: Vec<ProjectionPoint>,
+    rename: Option<Input>,
 }
 
 impl App {
@@ -116,6 +120,7 @@ impl App {
             profile,
             fitness_points,
             projection,
+            rename: None,
         })
     }
 
@@ -141,6 +146,41 @@ impl App {
             .unwrap_or(ChartChannel::Speed);
             self.detail = Some((a, samples, laps));
             self.view = View::Detail;
+        }
+    }
+
+    fn start_rename(&mut self) {
+        let Some(a) = self.selected_activity() else {
+            return;
+        };
+        self.rename = Some(Input::new(a.name.clone()));
+    }
+
+    fn commit_rename(&mut self, conn: &Connection) {
+        let name = match self.rename.as_ref() {
+            Some(input) => input.value().trim().to_string(),
+            None => return,
+        };
+        let Some(a) = self.selected_activity() else {
+            self.rename = None;
+            return;
+        };
+        let id = a.activity_id;
+        if name.is_empty() {
+            self.rename = None;
+            return;
+        }
+        if db::rename_activity(conn, id, &name).is_err() {
+            return;
+        }
+        self.rename = None;
+        if let Some(a) = self.activities.iter_mut().find(|a| a.activity_id == id) {
+            a.name = name.clone();
+        }
+        if let Some((a, _, _)) = self.detail.as_mut()
+            && a.activity_id == id
+        {
+            a.name = name;
         }
     }
 
@@ -253,12 +293,28 @@ fn handle_key(app: &mut App, conn: &Connection, code: KeyCode, mods: KeyModifier
         app.should_quit = true;
         return;
     }
+    if app.rename.is_some() {
+        match code {
+            KeyCode::Enter => app.commit_rename(conn),
+            KeyCode::Esc => app.rename = None,
+            _ => {
+                let event = CEvent::Key(KeyEvent::new(code, mods));
+                if let Some(req) = to_input_request(&event)
+                    && let Some(input) = app.rename.as_mut()
+                {
+                    input.handle(req);
+                }
+            }
+        }
+        return;
+    }
     match app.view {
         View::Activities => match code {
             KeyCode::Char('q') | KeyCode::Char('Q') => app.should_quit = true,
             KeyCode::Down | KeyCode::Char('j') => app.move_selection(1),
             KeyCode::Up | KeyCode::Char('k') => app.move_selection(-1),
             KeyCode::Enter => app.open_detail(conn),
+            KeyCode::Char('r') => app.start_rename(),
             KeyCode::Tab | KeyCode::Right => app.view = View::Athlete,
             _ => {}
         },
@@ -314,15 +370,55 @@ fn draw(f: &mut Frame, app: &App) {
         View::Athlete => draw_athlete(f, app, chunks[1]),
     }
 
-    let hint = match app.view {
-        View::Activities => "↑/↓ move · Enter open · Tab athlete · q quit",
-        View::Detail => "h/l prev/next chart · Esc back · q back",
-        View::Athlete => "↑/↓ move · Enter open · Tab activities · q quit",
+    let hint = if app.rename.is_some() {
+        "Enter save · Esc cancel"
+    } else {
+        match app.view {
+            View::Activities => "↑/↓ move · Enter open · r rename · Tab athlete · q quit",
+            View::Detail => "h/l prev/next chart · Esc back · q back",
+            View::Athlete => "↑/↓ move · Enter open · Tab activities · q quit",
+        }
     };
     f.render_widget(
         Paragraph::new(Span::styled(hint, Style::default().fg(Color::DarkGray))),
         chunks[2],
     );
+    if app.rename.is_some() {
+        draw_rename_popup(f, app);
+    }
+}
+
+fn draw_rename_popup(f: &mut Frame, app: &App) {
+    let Some(input) = app.rename.as_ref() else {
+        return;
+    };
+    let area = f.area();
+    let width = (area.width / 2)
+        .clamp(30, 60)
+        .min(area.width.saturating_sub(2))
+        .max(2);
+    let x = area.x + (area.width - width) / 2;
+    let y = area.y + (area.height / 4).max(1);
+    let popup = Rect::new(x, y, width, 3);
+
+    let inner_width = popup.width.saturating_sub(2) as usize;
+    let scroll = input.visual_scroll(inner_width);
+    let text: String = input.value().chars().skip(scroll).collect();
+    let cursor_x = input.visual_cursor().saturating_sub(scroll) as u16;
+
+    f.render_widget(Clear, popup);
+    f.render_widget(
+        Paragraph::new(text).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Rename Activity "),
+        ),
+        popup,
+    );
+    f.set_cursor_position(Position {
+        x: popup.x + 1 + cursor_x.min(inner_width as u16),
+        y: popup.y + 1,
+    });
 }
 
 fn draw_activities(f: &mut Frame, app: &App, area: Rect) {

@@ -653,6 +653,15 @@ pub fn load_fallback_inputs(
     Ok(rows)
 }
 
+pub fn rename_activity(conn: &Connection, activity_id: i64, name: &str) -> anyhow::Result<()> {
+    conn.execute(
+        "UPDATE activities SET name = ? WHERE activity_id = ?",
+        duckdb::params![name, activity_id],
+    )
+    .context("renaming activity")?;
+    Ok(())
+}
+
 pub fn set_training_load(conn: &Connection, activity_id: i64, load: f64) -> anyhow::Result<()> {
     conn.execute(
         "UPDATE activities SET training_load = ? WHERE activity_id = ?",
@@ -736,5 +745,27 @@ mod tests {
         assert_eq!(remove_race(&conn, "2027-10-02").unwrap(), 1);
         assert!(list_races(&conn).unwrap().is_empty());
         assert_eq!(remove_race(&conn, "nope").unwrap(), 0);
+    }
+
+    #[test]
+    fn rename_activity_updates_name() {
+        let conn = conn();
+        conn.execute(
+            "INSERT INTO activities (name, sport, start_time) VALUES ('Morning Run', 'run', '2026-12-01 08:00:00Z')",
+            [],
+        )
+        .unwrap();
+        let id: i64 = conn
+            .query_row(
+                "SELECT activity_id FROM activities WHERE name = 'Morning Run'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        rename_activity(&conn, id, "Evening Run").unwrap();
+        let activities = list_activities(&conn, 10).unwrap();
+        assert_eq!(activities.len(), 1);
+        assert_eq!(activities[0].name, "Evening Run");
+        assert_eq!(get_activity(&conn, id).unwrap().name, "Evening Run");
     }
 }
